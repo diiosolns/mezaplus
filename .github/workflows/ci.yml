@@ -1,0 +1,102 @@
+name: CI
+
+# Runs on pull requests and on pushes to main. No deployment, no secrets:
+# database credentials below are throwaway values for the CI service containers.
+on:
+  pull_request:
+  push:
+    branches: [main]
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ci-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  lint:
+    name: Lint (Pint) and Composer checks
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: shivammathur/setup-php@f3e473d116dcccaddc5834248c87452386958240 # v2
+        with:
+          php-version: '8.3'
+          coverage: none
+      - run: composer validate --strict
+      - run: composer install --prefer-dist --no-interaction --no-progress
+      - run: composer audit --abandoned=ignore
+      - run: vendor/bin/pint --test
+
+  frontend:
+    name: Frontend build (Vite)
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+          cache: npm
+      - run: npm ci
+      - run: npm audit --omit=dev --audit-level=high
+      - run: npm run build
+
+  tests:
+    name: Tests (PHP ${{ matrix.php }}, ${{ matrix.db.label }})
+    runs-on: ubuntu-latest
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - php: '8.3'
+            db: { label: 'MySQL 8.0', image: 'mysql:8.0' }
+          - php: '8.4'
+            db: { label: 'MariaDB 10.11', image: 'mariadb:10.11' }
+    services:
+      database:
+        image: ${{ matrix.db.image }}
+        env:
+          MYSQL_ROOT_PASSWORD: ci-root-only
+          MYSQL_DATABASE: mezaplus_testing
+          MYSQL_USER: mezaplus
+          MYSQL_PASSWORD: ci-only
+          MARIADB_ROOT_PASSWORD: ci-root-only
+          MARIADB_DATABASE: mezaplus_testing
+          MARIADB_USER: mezaplus
+          MARIADB_PASSWORD: ci-only
+        ports:
+          - 3306:3306
+        options: >-
+          --health-cmd="mysqladmin ping -h 127.0.0.1 -uroot -pci-root-only || healthcheck.sh --connect --innodb_initialized"
+          --health-interval=5s --health-timeout=5s --health-retries=20
+    env:
+      DB_HOST: 127.0.0.1
+      DB_PORT: 3306
+      DB_USERNAME: mezaplus
+      DB_PASSWORD: ci-only
+      PAO_DISABLE: 1
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: shivammathur/setup-php@f3e473d116dcccaddc5834248c87452386958240 # v2
+        with:
+          php-version: ${{ matrix.php }}
+          extensions: dom, curl, libxml, mbstring, zip, pdo, pdo_mysql, intl, bcmath, gd
+          coverage: none
+      - run: composer install --prefer-dist --no-interaction --no-progress
+      - run: cp .env.example .env && php artisan key:generate
+      - name: Fresh install (migrate + seed twice) on the CI database
+        env:
+          DB_DATABASE: mezaplus_testing
+        run: |
+          php artisan migrate --force
+          php artisan db:seed --class=ProductionSeeder --force
+          php artisan db:seed --class=ProductionSeeder --force
+          php artisan migrate:status
+      - run: php artisan test

@@ -1,0 +1,4 @@
+@extends('errors.layout')
+@section('code', '503')
+@section('title', __('Down for maintenance'))
+@section('message', __('MezaPlus is being updated. Please check back in a few minutes.'))
