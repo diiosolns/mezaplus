@@ -5,6 +5,7 @@ namespace Tests\Feature\Platform;
 use App\Livewire\Platform\ContactSettings;
 use App\Models\Platform\PlatformSetting;
 use App\Models\User;
+use App\Services\Access\PlatformAccessService;
 use App\Services\Platform\PlatformSettingsService;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Livewire\Livewire;
@@ -62,9 +63,10 @@ class ContactSettingsTest extends TestCase
     public function test_owner_revoked_mid_session_cannot_save(): void
     {
         $owner = $this->platformOwner();
+        $this->platformOwner(); // another owner, so revoking is allowed
         $component = Livewire::actingAs($owner)->test(ContactSettings::class);
 
-        config(['mezaplus.platform_owner_emails' => []]);
+        app(PlatformAccessService::class)->revokeRole($owner, 'owner');
 
         $component->set('email', 'attacker@example.com')->call('save')->assertForbidden();
         $this->assertSame('support@mezaplus.nizybit.pw', app(PlatformSettingsService::class)->contactDetails()->email);

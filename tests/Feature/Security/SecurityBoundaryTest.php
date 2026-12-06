@@ -27,12 +27,13 @@ class SecurityBoundaryTest extends TestCase
         $this->assertMatchesRegularExpression('/^[0-9a-f-]{36}$/', (string) $id);
     }
 
-    public function test_no_tenant_or_customer_routes_exist_before_tenancy(): void
+    public function test_no_customer_routes_exist_and_tenant_routes_require_sign_in(): void
     {
         $names = collect(Route::getRoutes()->getRoutesByName())->keys();
 
-        $this->assertEmpty($names->filter(fn (string $n) => str_starts_with($n, 'tenant.') || str_starts_with($n, 'customer.')));
-        $this->get('/app/any-restaurant/dashboard')->assertNotFound();
+        // The public portal arrives in Phase 07: draft menus must never be reachable publicly.
+        $this->assertEmpty($names->filter(fn (string $n) => str_starts_with($n, 'customer.')));
+        $this->get('/app/any-restaurant/dashboard')->assertRedirect(route('login'));
         $this->get('/r/any-restaurant')->assertNotFound();
         $this->get('/q/sometoken')->assertNotFound();
     }
@@ -50,9 +51,25 @@ class SecurityBoundaryTest extends TestCase
         }
     }
 
+    public function test_every_tenant_route_is_behind_tenant_middleware(): void
+    {
+        $tenantRoutes = collect(Route::getRoutes()->getRoutes())
+            ->filter(fn ($route) => str_starts_with((string) $route->getName(), 'tenant.'));
+
+        $this->assertNotEmpty($tenantRoutes);
+
+        foreach ($tenantRoutes as $route) {
+            $this->assertStringStartsWith('app/{tenant}', $route->uri());
+            $middleware = $route->gatherMiddleware();
+            foreach (['web', 'auth', 'active', 'verified', 'tenant.resolve', 'tenant.membership'] as $required) {
+                $this->assertContains($required, $middleware, $route->uri().' lacks '.$required);
+            }
+        }
+    }
+
     public function test_state_changing_auth_routes_are_post_only_and_throttled(): void
     {
-        foreach (['login.store', 'password.email', 'password.store'] as $name) {
+        foreach (['login.store', 'password.email', 'password.store', 'register.store'] as $name) {
             $route = Route::getRoutes()->getByName($name);
             $this->assertSame(['POST'], $route->methods());
             $this->assertNotEmpty(array_filter($route->gatherMiddleware(), fn ($m) => str_starts_with($m, 'throttle:')), $name.' not throttled');

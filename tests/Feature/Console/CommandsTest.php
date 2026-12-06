@@ -5,6 +5,7 @@ namespace Tests\Feature\Console;
 use App\Models\User;
 use App\Services\Platform\PlatformSettingsService;
 use Illuminate\Foundation\Testing\RefreshDatabase;
+use Illuminate\Support\Facades\Gate;
 use Illuminate\Support\Facades\Hash;
 use Tests\TestCase;
 
@@ -14,17 +15,21 @@ class CommandsTest extends TestCase
 
     public function test_platform_admin_is_created_with_prompted_password(): void
     {
+        $this->seedAccessCatalog();
+
         $this->artisan('mezaplus:create-platform-admin')
             ->expectsQuestion('Full name', 'Platform Owner')
             ->expectsQuestion('Email address', 'Owner@Example.com')
             ->expectsQuestion('Password (min 10 characters, letters and numbers)', 'Sup3rSecretPass')
             ->expectsQuestion('Confirm password', 'Sup3rSecretPass')
-            ->expectsOutputToContain('Platform access is not enabled for this email yet')
+            ->expectsOutputToContain('with the platform role "owner"')
             ->assertSuccessful();
 
         $user = User::where('email', 'owner@example.com')->sole();
         $this->assertTrue(Hash::check('Sup3rSecretPass', $user->password));
         $this->assertTrue($user->hasVerifiedEmail());
+        $this->assertTrue(Gate::forUser($user)->allows('platform.access'));
+        $this->assertSame(['owner'], $user->platformRoles()->pluck('code')->all());
     }
 
     public function test_platform_admin_rejects_weak_or_mismatched_password(): void

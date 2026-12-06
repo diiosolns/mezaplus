@@ -4,8 +4,9 @@ Multi-tenant restaurant SaaS for **digital menus, permanent QR codes, promotiona
 built for restaurants in Tanzania (English/Swahili, TZS, Africa/Dar_es_Salaam). A mobile app may follow later;
 this repository is the web application.
 
-> Status: **Phase 01 — Application foundation** (ready for review). See [docs/PROJECT_STATUS.md](docs/PROJECT_STATUS.md).
-> Restaurant features (tenancy, menus, QR, offers, loyalty, billing) arrive in Phases 02–12 and are **not implemented yet**.
+> Status: **Phase 02 — Multi-tenancy and onboarding** (ready for review; Phase 01 merged). See [docs/PROJECT_STATUS.md](docs/PROJECT_STATUS.md).
+> Restaurants can register and be approved, and owners get a workspace at `/app/{slug}`. Menus, QR, offers, loyalty,
+> billing and staff management arrive in Phases 03–12 and are **not implemented yet**.
 
 ## Stack
 
@@ -41,7 +42,9 @@ Create a platform administrator (you type the password; nothing is hard-coded):
 php artisan mezaplus:create-platform-admin
 ```
 
-Then add that email to `MEZAPLUS_PLATFORM_OWNER_EMAILS` in `.env` to open `/platform`.
+The account receives the platform Owner role and can open `/platform`. Restaurant owners register at `/register`;
+new restaurants wait for approval under **Platform administration → Restaurants** (see the
+[administrator guide](docs/guides/admin-guide.md)). Each restaurant's workspace is at `/app/{slug}`.
 
 ## Tests
 

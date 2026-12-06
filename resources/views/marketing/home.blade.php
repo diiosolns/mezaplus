@@ -50,7 +50,10 @@
                 <p class="text-secondary mb-0">{{ __('Prices in Tanzanian shillings (TZS), East Africa Time, English and Swahili, and a lightweight design that works well on mobile data.') }}</p>
             </div>
             <div class="col-lg-4 text-lg-end">
-                <a href="{{ route('marketing.contact') }}" class="btn btn-primary btn-lg">{{ __('Talk to us') }}</a>
+                @if (config('tenancy.registration.enabled'))
+                    <a href="{{ route('register') }}" class="btn btn-primary btn-lg">{{ __('Register your restaurant') }}</a>
+                @endif
+                <a href="{{ route('marketing.contact') }}" class="btn btn-outline-primary btn-lg">{{ __('Talk to us') }}</a>
             </div>
         </div>
     </div>

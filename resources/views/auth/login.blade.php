@@ -33,6 +33,12 @@
             </form>
         </div>
     </div>
-    <p class="text-center text-secondary mt-3">{{ __('New restaurant?') }} <a href="{{ route('marketing.contact') }}">{{ __('Talk to us') }}</a></p>
+    <p class="text-center text-secondary mt-3">{{ __('New restaurant?') }}
+        @if (config('tenancy.registration.enabled'))
+            <a href="{{ route('register') }}">{{ __('Register your restaurant') }}</a>
+        @else
+            <a href="{{ route('marketing.contact') }}">{{ __('Talk to us') }}</a>
+        @endif
+    </p>
 </div>
 @endsection

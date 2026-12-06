@@ -23,7 +23,7 @@ php artisan db:seed --class=ProductionSeeder --force
 php artisan storage:link
 php artisan optimize:clear
 php artisan optimize
-php artisan mezaplus:create-platform-admin   # interactive; then set MEZAPLUS_PLATFORM_OWNER_EMAILS and run php artisan config:cache
+php artisan mezaplus:create-platform-admin   # interactive; grants the platform Owner role (ADR-0010)
 ```
 
 ## Subsequent deployments
@@ -37,6 +37,15 @@ php artisan up
 ```
 Never run `migrate:fresh`, `migrate:reset` or `db:wipe` against real data. Take a database backup before migrating.
 
+### Upgrading a Phase 01 installation to Phase 02
+1. Back up the database.
+2. Run the subsequent-deployment steps above (9 additive migrations; `ProductionSeeder` now also seeds the
+   permission catalogue and system roles).
+3. `php artisan mezaplus:platform:bootstrap-owners` — grants the Owner role to the emails still listed in
+   `MEZAPLUS_PLATFORM_OWNER_EMAILS`. **The allow-list no longer grants access**, so until this runs nobody can open
+   `/platform`. Afterwards the variable can be emptied.
+4. Optionally set `TENANCY_REGISTRATION_ENABLED` / `TENANCY_REQUIRES_APPROVAL`, then `php artisan config:cache`.
+
 ## Cron (cPanel → Cron Jobs, every minute)
 ```
 * * * * * cd /home/USER/mezaplus && php artisan schedule:run >> /dev/null 2>&1
@@ -47,10 +56,10 @@ when scheduled jobs arrive) or with a second cron entry:
 * * * * * cd /home/USER/mezaplus && php artisan queue:work database --stop-when-empty --max-time=50 --timeout=40 --tries=3 >> /dev/null 2>&1
 ```
 `retry_after` (config/queue.php, default 90 s) must stay above `--timeout`.
-Phase 01 queues only the contact-inquiry notification email.
+Queued work so far: the contact-inquiry email and the new-restaurant notification to the support address.
 
 ## Rollback
-Code: redeploy the previous release. Schema: Phase 01 migrations can be rolled back with
+Code: redeploy the previous release. Schema: Phase 01–02 migrations can be rolled back with
 `php artisan migrate:rollback --step=N` **only on an environment without real data**; on production restore
 from the pre-deployment backup instead.
 

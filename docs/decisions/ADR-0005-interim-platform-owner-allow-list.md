@@ -1,6 +1,6 @@
 # ADR-0005: Interim platform owner allow-list
 
-**Status:** Accepted for Phase 01; to be superseded by platform roles in Phase 03. **Owner confirmation requested.**
+**Status:** Superseded by [ADR-0010](ADR-0010-platform-roles.md) in Phase 02 (owner approved 2026-12-06). Kept for history.
 
 ## Context
 The owner asked that the platform owner can modify the public contact details. SRS platform roles

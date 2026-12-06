@@ -9,11 +9,27 @@
         <div class="card">
             <div class="card-body">
                 <h2 class="card-title">{{ __('Welcome, :name', ['name' => $user->name]) }}</h2>
-                <div class="empty">
-                    <div class="empty-icon"><i class="ti ti-building-store fs-1" aria-hidden="true"></i></div>
-                    <p class="empty-title">{{ __('You are not a member of any restaurant yet.') }}</p>
-                    <p class="empty-subtitle text-secondary">{{ __('When a restaurant adds you to its team, it will appear here.') }}</p>
-                </div>
+                @php($memberships = $user->activeMemberships()->with('tenant')->get()->sortBy('tenant.name'))
+                @if ($memberships->isEmpty())
+                    <div class="empty">
+                        <div class="empty-icon"><i class="ti ti-building-store fs-1" aria-hidden="true"></i></div>
+                        <p class="empty-title">{{ __('You are not a member of any restaurant yet.') }}</p>
+                        <p class="empty-subtitle text-secondary">{{ __('Register your restaurant, or ask a restaurant owner to add you to their team.') }}</p>
+                        @if (config('tenancy.registration.enabled'))
+                            <div class="empty-action"><a href="{{ route('register') }}" class="btn btn-primary">{{ __('Register your restaurant') }}</a></div>
+                        @endif
+                    </div>
+                @else
+                    <h3 class="mt-3">{{ __('Your restaurants') }}</h3>
+                    <div class="list-group">
+                        @foreach ($memberships as $membership)
+                            <a href="{{ route('tenant.dashboard', $membership->tenant) }}" class="list-group-item list-group-item-action d-flex align-items-center">
+                                <span class="flex-fill">{{ $membership->tenant->name }}</span>
+                                <span class="badge {{ $membership->tenant->status->badgeClass() }}">{{ $membership->tenant->status->label() }}</span>
+                            </a>
+                        @endforeach
+                    </div>
+                @endif
             </div>
         </div>
     </div>

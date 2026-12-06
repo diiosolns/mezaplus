@@ -2,20 +2,27 @@
 
 namespace App\Models;
 
+use App\Enums\Tenancy\MembershipStatus;
 use App\Enums\ThemePreference;
 use App\Enums\UserStatus;
+use App\Models\Access\Role;
+use App\Models\Scopes\TenantScope;
+use App\Models\Tenancy\TenantMembership;
 use Database\Factories\UserFactory;
 use Illuminate\Contracts\Auth\MustVerifyEmail;
 use Illuminate\Database\Eloquent\Attributes\Fillable;
 use Illuminate\Database\Eloquent\Attributes\Hidden;
 use Illuminate\Database\Eloquent\Factories\HasFactory;
+use Illuminate\Database\Eloquent\Relations\BelongsToMany;
+use Illuminate\Database\Eloquent\Relations\HasMany;
 use Illuminate\Foundation\Auth\User as Authenticatable;
 use Illuminate\Notifications\Notifiable;
 use Illuminate\Support\Str;
 
 /**
- * Global identity (SRS §07.2). A user is not tenant-owned: tenant access comes from
- * memberships (Phase 02/03), platform access from the platform gate (ADR-0005).
+ * Global identity (SRS §07.2). A user is not tenant-owned: restaurant access comes from
+ * tenant memberships (TenantAccessService), platform access from platform roles
+ * (PlatformAccessService, ADR-0010). Neither implies the other.
  *
  * @property int $id
  * @property string $public_id
@@ -75,5 +82,30 @@ class User extends Authenticatable implements MustVerifyEmail
     public function preferredLocale(): ?string
     {
         return $this->locale;
+    }
+
+    /**
+     * All of this user's memberships across restaurants. The relation is constrained by
+     * user_id, so it deliberately bypasses the tenant context scope (membership switching).
+     *
+     * @return HasMany<TenantMembership, $this>
+     */
+    public function memberships(): HasMany
+    {
+        return $this->hasMany(TenantMembership::class)->withoutGlobalScope(TenantScope::class);
+    }
+
+    /** @return HasMany<TenantMembership, $this> */
+    public function activeMemberships(): HasMany
+    {
+        return $this->memberships()->where('status', MembershipStatus::Active->value);
+    }
+
+    /** @return BelongsToMany<Role, $this> */
+    public function platformRoles(): BelongsToMany
+    {
+        return $this->belongsToMany(Role::class, 'platform_user_roles')
+            ->withPivot('granted_by')
+            ->withTimestamps();
     }
 }
