@@ -34,7 +34,7 @@
                             <li>{{ __('Branding and analytics') }}: <strong>{{ $plan['branding_analytics'] === 'advanced' ? __('Advanced') : __('Basic') }}</strong></li>
                         </ul>
                         <div class="mt-auto">
-                            <a href="{{ route('marketing.contact') }}" class="btn @if (! empty($plan['highlight'])) btn-primary @else btn-outline-primary @endif w-100">{{ __('Ask about the pilot') }}</a>
+                            <a href="{{ config('tenancy.registration.enabled') ? route('register') : route('marketing.contact') }}" class="btn @if (! empty($plan['highlight'])) btn-primary @else btn-outline-primary @endif w-100">{{ config('tenancy.registration.enabled') ? __('Register your restaurant') : __('Ask about the pilot') }}</a>
                         </div>
                     </div>
                 </div>

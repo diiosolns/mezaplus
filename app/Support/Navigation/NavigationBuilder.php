@@ -2,20 +2,32 @@
 
 namespace App\Support\Navigation;
 
+use App\Support\TenantContext;
 use Illuminate\Support\Facades\Gate;
 use Illuminate\Support\Facades\Route;
 
 final class NavigationBuilder
 {
     /**
+     * Items for an area (config/navigation.php). An item is listed only when its route
+     * exists and the user passes its ability. `tenant.*` routes are built for the tenant
+     * in context and are skipped when there is none.
+     *
      * @return list<array{label: string, url: string, icon: string, active: bool}>
      */
     public static function for(string $area): array
     {
         $items = [];
+        $tenant = app(TenantContext::class)->tenant();
 
         foreach ((array) config("navigation.{$area}", []) as $item) {
             if (! Route::has($item['route'])) {
+                continue;
+            }
+
+            $isTenantRoute = str_starts_with($item['route'], 'tenant.');
+
+            if ($isTenantRoute && $tenant === null) {
                 continue;
             }
 
@@ -25,9 +37,9 @@ final class NavigationBuilder
 
             $items[] = [
                 'label' => __($item['label']),
-                'url' => route($item['route']),
+                'url' => $isTenantRoute ? route($item['route'], ['tenant' => $tenant]) : route($item['route']),
                 'icon' => $item['icon'] ?? 'ti-point',
-                'active' => request()->routeIs($item['route']),
+                'active' => request()->routeIs($item['active'] ?? $item['route']),
             ];
         }
 

@@ -23,9 +23,10 @@ return [
     'themes' => ['light', 'dark', 'auto'],
 
     /*
-    | Interim platform owner allow-list (ADR-0005). Verified, active users whose
-    | email is listed here may open the platform area. Superseded by platform
-    | roles in Phase 03. Comma separated, case-insensitive.
+    | Legacy platform owner allow-list (ADR-0005, superseded by ADR-0010). It is NOT
+    | an access check any more: platform access comes from platform roles. It is read
+    | only by `php artisan mezaplus:platform:bootstrap-owners`, a one-off upgrade step
+    | that grants the Owner role to these existing users. Comma separated.
     */
     'platform_owner_emails' => array_values(array_filter(array_map(
         static fn (string $email): string => strtolower(trim($email)),

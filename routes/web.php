@@ -2,7 +2,9 @@
 
 use App\Http\Controllers\Account\DashboardController;
 use App\Http\Controllers\Account\ProfileController;
+use App\Http\Controllers\Account\RestaurantController;
 use App\Http\Controllers\Marketing\PageController;
+use App\Http\Controllers\Onboarding\RegisterRestaurantController;
 use App\Http\Controllers\Preferences\LocaleController;
 use App\Http\Controllers\Preferences\ThemeController;
 use Illuminate\Support\Facades\Route;
@@ -30,13 +32,25 @@ Route::middleware('throttle:preferences')->group(function () {
 require __DIR__.'/auth.php';
 
 /*
-| Signed-in account area. Restaurant workspaces (/app/{tenant}) arrive in Phase 02.
+| Restaurant onboarding (SRS §03): guests register an owner account and a restaurant;
+| signed-in users add another restaurant to their account.
+*/
+Route::middleware('active')->group(function () {
+    Route::get('/register', [RegisterRestaurantController::class, 'create'])->name('register');
+    Route::post('/register', [RegisterRestaurantController::class, 'store'])->middleware('throttle:registration')->name('register.store');
+});
+
+/*
+| Signed-in account area, including the restaurant switcher. Restaurant workspaces
+| live under /app/{tenant} (routes/tenant.php).
 */
 Route::middleware(['auth', 'active'])->prefix('account')->name('account.')->group(function () {
     Route::get('/profile', [ProfileController::class, 'edit'])->name('profile');
 
     Route::middleware('verified')->group(function () {
         Route::get('/', DashboardController::class)->name('dashboard');
+        Route::get('/restaurants', [RestaurantController::class, 'index'])->name('restaurants.index');
+        Route::post('/restaurants/{tenant}/switch', [RestaurantController::class, 'switch'])->name('restaurants.switch');
     });
 });
 

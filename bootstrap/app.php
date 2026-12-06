@@ -1,7 +1,10 @@
 <?php
 
 use App\Http\Middleware\EnsurePlatformUser;
+use App\Http\Middleware\EnsureTenantActive;
+use App\Http\Middleware\EnsureTenantMembership;
 use App\Http\Middleware\EnsureUserIsActive;
+use App\Http\Middleware\ResolveTenant;
 use App\Http\Middleware\SecurityHeaders;
 use App\Http\Middleware\SetLocale;
 use App\Http\Middleware\TrackRequestContext;
@@ -9,6 +12,7 @@ use Illuminate\Foundation\Application;
 use Illuminate\Foundation\Configuration\Exceptions;
 use Illuminate\Foundation\Configuration\Middleware;
 use Illuminate\Http\Request;
+use Illuminate\Routing\Middleware\SubstituteBindings;
 use Illuminate\Support\Facades\Route;
 
 return Application::configure(basePath: dirname(__DIR__))
@@ -22,7 +26,10 @@ return Application::configure(basePath: dirname(__DIR__))
                 ->name('platform.')
                 ->group(base_path('routes/platform.php'));
 
-            Route::middleware('web')->group(base_path('routes/tenant.php'));
+            Route::middleware(['web', 'auth', 'active', 'verified', 'tenant.resolve', 'tenant.membership'])
+                ->prefix('app/{tenant}')
+                ->name('tenant.')
+                ->group(base_path('routes/tenant.php'));
             Route::middleware('web')->group(base_path('routes/customer.php'));
         },
     )
@@ -34,7 +41,14 @@ return Application::configure(basePath: dirname(__DIR__))
         $middleware->alias([
             'active' => EnsureUserIsActive::class,
             'platform' => EnsurePlatformUser::class,
+            'tenant.resolve' => ResolveTenant::class,
+            'tenant.membership' => EnsureTenantMembership::class,
+            'tenant.active' => EnsureTenantActive::class,
         ]);
+
+        // Tenant context must exist before route model binding so child models resolve
+        // inside the tenant's scope.
+        $middleware->prependToPriorityList(SubstituteBindings::class, ResolveTenant::class);
 
         $middleware->redirectGuestsTo(fn () => route('login'));
         $middleware->redirectUsersTo(fn () => route('account.dashboard'));

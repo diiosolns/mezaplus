@@ -21,6 +21,9 @@
                     @include('partials.user-menu')
                 @else
                     <a href="{{ route('login') }}" class="btn btn-outline-primary ms-2">{{ __('Sign in') }}</a>
+                    @if (config('tenancy.registration.enabled'))
+                        <a href="{{ route('register') }}" class="btn btn-primary ms-2 d-none d-sm-inline-flex">{{ __('Register') }}</a>
+                    @endif
                 @endauth
             </div>
             <div class="collapse navbar-collapse" id="marketing-nav">

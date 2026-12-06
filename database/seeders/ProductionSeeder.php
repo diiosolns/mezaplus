@@ -12,6 +12,9 @@ class ProductionSeeder extends Seeder
 {
     public function run(): void
     {
-        $this->call(PlatformSettingsSeeder::class);
+        $this->call([
+            PlatformSettingsSeeder::class,
+            AccessCatalogSeeder::class,
+        ]);
     }
 }
