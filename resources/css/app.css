@@ -1,0 +1,55 @@
+@import '@tabler/core/dist/css/tabler.min.css';
+@import '@tabler/icons-webfont/dist/tabler-icons.min.css';
+
+/* MezaPlus brand (SRS cover palette) applied through Tabler/Bootstrap CSS variables. */
+:root,
+[data-bs-theme='light'] {
+    --tblr-primary: #2a7a66;
+    --tblr-primary-rgb: 42, 122, 102;
+    --tblr-primary-text-emphasis: #11312a;
+    --tblr-primary-bg-subtle: #d4e4e0;
+    --tblr-primary-border-subtle: #aacac2;
+    --tblr-link-color: #2a7a66;
+    --tblr-link-color-rgb: 42, 122, 102;
+    --tblr-link-hover-color: #1b3d35;
+    --mp-brand-dark: #1b3d35;
+}
+
+[data-bs-theme='dark'] {
+    --tblr-primary: #4fb397;
+    --tblr-primary-rgb: 79, 179, 151;
+    --tblr-link-color: #6cc4ab;
+    --tblr-link-color-rgb: 108, 196, 171;
+    --tblr-link-hover-color: #9ad8c6;
+    --mp-brand-dark: #0f2420;
+}
+
+.mp-hero {
+    background: linear-gradient(135deg, var(--mp-brand-dark) 0%, #2a7a66 100%);
+    color: #fff;
+}
+
+.mp-hero h1,
+.mp-hero h2,
+.mp-hero .display-5 {
+    color: #fff;
+}
+
+.mp-hero .text-secondary {
+    color: rgba(255, 255, 255, 0.78) !important;
+}
+
+.mp-honeypot {
+    position: absolute !important;
+    left: -10000px !important;
+    width: 1px;
+    height: 1px;
+    overflow: hidden;
+}
+
+.mp-error-code {
+    font-size: 5rem;
+    font-weight: 700;
+    line-height: 1;
+    color: var(--tblr-primary);
+}
