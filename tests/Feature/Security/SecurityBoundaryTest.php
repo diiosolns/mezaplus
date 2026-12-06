@@ -1,0 +1,67 @@
+<?php
+
+namespace Tests\Feature\Security;
+
+use Illuminate\Foundation\Testing\RefreshDatabase;
+use Illuminate\Support\Facades\Route;
+use Tests\TestCase;
+
+class SecurityBoundaryTest extends TestCase
+{
+    use RefreshDatabase;
+
+    public function test_security_headers_are_sent(): void
+    {
+        $this->get('/')
+            ->assertHeader('X-Content-Type-Options', 'nosniff')
+            ->assertHeader('X-Frame-Options', 'SAMEORIGIN')
+            ->assertHeader('Referrer-Policy', 'strict-origin-when-cross-origin')
+            ->assertHeader('X-Request-Id');
+    }
+
+    public function test_valid_incoming_request_id_is_propagated_and_invalid_is_replaced(): void
+    {
+        $this->get('/', ['X-Request-Id' => 'abc12345-trace'])->assertHeader('X-Request-Id', 'abc12345-trace');
+
+        $id = $this->get('/', ['X-Request-Id' => "bad\nvalue"])->headers->get('X-Request-Id');
+        $this->assertMatchesRegularExpression('/^[0-9a-f-]{36}$/', (string) $id);
+    }
+
+    public function test_no_tenant_or_customer_routes_exist_before_tenancy(): void
+    {
+        $names = collect(Route::getRoutes()->getRoutesByName())->keys();
+
+        $this->assertEmpty($names->filter(fn (string $n) => str_starts_with($n, 'tenant.') || str_starts_with($n, 'customer.')));
+        $this->get('/app/any-restaurant/dashboard')->assertNotFound();
+        $this->get('/r/any-restaurant')->assertNotFound();
+        $this->get('/q/sometoken')->assertNotFound();
+    }
+
+    public function test_every_platform_route_is_behind_platform_middleware(): void
+    {
+        $platformRoutes = collect(Route::getRoutes()->getRoutes())->filter(fn ($r) => str_starts_with($r->uri(), 'platform'));
+
+        $this->assertNotEmpty($platformRoutes);
+        foreach ($platformRoutes as $route) {
+            $middleware = $route->gatherMiddleware();
+            foreach (['auth', 'active', 'verified', 'platform'] as $required) {
+                $this->assertContains($required, $middleware, $route->uri().' lacks '.$required);
+            }
+        }
+    }
+
+    public function test_state_changing_auth_routes_are_post_only_and_throttled(): void
+    {
+        foreach (['login.store', 'password.email', 'password.store'] as $name) {
+            $route = Route::getRoutes()->getByName($name);
+            $this->assertSame(['POST'], $route->methods());
+            $this->assertNotEmpty(array_filter($route->gatherMiddleware(), fn ($m) => str_starts_with($m, 'throttle:')), $name.' not throttled');
+        }
+    }
+
+    public function test_session_cookie_is_http_only(): void
+    {
+        $this->assertTrue(config('session.http_only'));
+        $this->assertSame('lax', config('session.same_site'));
+    }
+}
