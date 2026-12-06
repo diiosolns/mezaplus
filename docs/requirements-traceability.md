@@ -7,28 +7,39 @@ SRS: *MezaPlus System Design & SRS* v1.0 (03 Dec 2026). Status values: **Done** 
 |---|---|---|---|---|
 | 01 | Localization EN/SW, TZS, Africa/Dar_es_Salaam | `SetLocale`, `lang/sw.json`, `lang/{en,sw}/*`, `config/restaurant.php`, `Money`, `DisplayTime` | `LocaleTest`, `MarketingPagesTest` (sw), `TranslationCoverageTest`, `MoneyTest`, `DisplayTimeTest` | Done |
 | 01 | Scope exclusions (no ordering/POS/payments/reservations) | Not built; stated on Features/FAQ pages | `MarketingPagesTest` | Done |
-| 01 | Tenant isolation, mobile-first | Mobile layouts; tenancy pending | Playwright mobile check (no overflow) | Partial (tenancy Phase 02) |
-| 02 | Modular monolith, shared DB, path tenancy | Structure, route files, `bootstrap/app.php` | `SecurityBoundaryTest` | Partial |
-| 02 | Platform boundary (separate permissions) | `platform` middleware, `platform.*` gates (ADR-0005) | `PlatformAccessTest`, `ContactSettingsTest` | Partial (roles Phase 03) |
+| 01 | Tenant isolation, mobile-first | `BelongsToTenant`/`TenantScope` (fail closed), tenant middleware, mobile layouts | `TenantIsolationTest`, `TenantLivewireTest`, `TenantJobContextTest`, Playwright mobile screenshots | Done (for Phase 02 data; each later module adds its own isolation tests) |
+| 02 | Modular monolith, shared DB, path tenancy | `/app/{tenant}` via `ResolveTenant`, `TenantContext`, ADR-0011 | `TenantIsolationTest`, `SecurityBoundaryTest` | Done (`/r/{tenant}` Phase 07) |
+| 02 | Platform boundary (separate permissions) | platform roles in `platform_user_roles`, `PlatformAccessService`, `Gate::before` (ADR-0010) | `PlatformAccessTest`, `TenantAccessTest` (no inheritance either way), `PlatformRoleCommandsTest` | Done |
 | 02 | Middleware SetLocale, TrackRequestContext, EnsurePlatformUser | `app/Http/Middleware/*` | `LocaleTest`, `SecurityBoundaryTest`, `PlatformAccessTest` | Done |
-| 02 | ResolveTenant, EnsureTenantActive/Membership, EnsureBranchAccess, EnsureSubscriptionActive, EnsureFeatureEnabled, EnsurePermission, ResolveCustomerSession | — | — | Pending (02–09) |
+| 02 | ResolveTenant, EnsureTenantActive, EnsureTenantMembership | `app/Http/Middleware/*` (order resolve → membership → active, ADR-0011) | `TenantIsolationTest`, `TenantAccessTest`, `MembershipSwitchingTest` | Done |
+| 02 | EnsureBranchAccess, EnsurePermission, EnsureSubscriptionActive, EnsureFeatureEnabled, ResolveCustomerSession | — (route `can:` used meanwhile) | — | Pending (03, 04, 07/09) |
+| 02 | Explicit tenant context for jobs, cache, Livewire; cleared in workers | `Jobs\Concerns\TenantAware`, `WithTenantContext`, `TenantCache`, `Livewire\Concerns\TenantAware`, `TrackRequestContext` | `TenantJobContextTest`, `TenantLivewireTest` | Done (exports Phase 11) |
 | 03 | Platform settings (contact details) | `platform_settings`, `PlatformSettingsService`, `/platform/settings`, `mezaplus:platform:contact` | `ContactSettingsTest`, `PlatformSettingsServiceTest`, `CommandsTest` | Done (other platform ops pending) |
-| 03 | Onboarding, tenant admin, plans, employees, menus, engagement | — | — | Pending |
+| 03 | Restaurant onboarding (self-service and platform-created), atomic | `/register`, `TenantRegistrationService`, `TenantRegistered` after commit (ADR-0012) | `OnboardingTest`, `OnboardingAtomicityTest` | Done (plan selection Phase 04) |
+| 03 | Tenant administration: approve/activate/suspend/archive, list, create | `/platform/tenants`, `TenantTable`, `TenantStatusService` (row lock) | `TenantManagementTest`, `TenantStatusConcurrencyTest` | Done |
+| 03 | Membership switching | `/account/restaurants`, switcher, session key | `MembershipSwitchingTest` | Done |
+| 03 | Plans, employees, menus, engagement | — | — | Pending (04–11) |
 | 07.1 | `platform_settings` | migration 000100 | `SchemaAndSeedingTest` | Done |
+| 07.1 | `tenants`, `tenant_settings` | migrations 100100, 100200 | `TenancySchemaTest` | Done |
 | 07.2 | `users` | migration 000000 | `SchemaAndSeedingTest` | Done |
+| 07.2 | `tenant_memberships`, `roles`, `permissions`, `role_permissions`, `membership_roles`, `platform_user_roles` | migrations 100300–100600, `AccessCatalogSeeder` | `TenancySchemaTest`, `TenantAccessTest` | Done (`employee_*`, `membership_branches` Phase 03) |
+| 07.3 | `branches` (minimum) | migration 100700 | `TenancySchemaTest`, `OnboardingTest` | Partial (hours, tables, profile Phase 05) |
+| 07.4 | `menus` (draft prerequisite) | migration 100800 | `OnboardingTest` | Partial (Phase 06) |
+| 07.8 | `activity_logs` | migration 100900, `AuditService` | `TenantManagementTest`, `PlatformRoleCommandsTest` | Done (foundation) |
 | 07.8 | jobs / failed_jobs / sessions | Laravel migrations | `SchemaAndSeedingTest` | Done |
 | 07 | Conventions (InnoDB, utf8mb4, BIGINT, ULID, short indexes, UTC) | all migrations, `config/database.php` | `SchemaAndSeedingTest` | Done |
-| 08 | Permission code convention `module.action` | gates, `config/navigation.php` | `PlatformAccessTest` | Partial (catalogue Phase 03) |
-| 09.1 | Platform routes prefix `/platform`, names `platform.*` | `routes/platform.php` (dashboard, settings) | `SecurityBoundaryTest` | Partial |
-| 09.2 | Tenant routes `/app/{tenant}` | `routes/tenant.php` (empty by design) | `SecurityBoundaryTest` | Pending |
+| 08 | Permission catalogue and system roles | `PermissionCatalog` (6 platform + 47 tenant codes, 3 platform + 9 restaurant roles), `AccessCatalogSeeder` | `TenancyRulesTest`, `TenantAccessTest` | Done (custom roles, assignment UI Phase 03) |
+| 09.1 | Platform routes prefix `/platform`, names `platform.*` | `routes/platform.php` (dashboard, settings, tenants) | `SecurityBoundaryTest`, `TenantManagementTest` | Partial (plans, billing later) |
+| 09.2 | Tenant routes `/app/{tenant}` | `routes/tenant.php` (home, dashboard) | `TenantIsolationTest` | Partial (modules later) |
 | 09.3 | Public routes `/q`, `/r/{tenant}` | `routes/customer.php` (empty by design) | `SecurityBoundaryTest` | Pending |
 | 09.4 | Directory structure | `app/*`, `config/*`, `lang/*`, `resources/views/{layouts,…}`, `routes/*`, `tests/*` | — | Done (structure) |
-| 10 | Typed services/DTOs, events after commit, thin controllers/Livewire | `AuthenticationService`, `ProfileService`, `PlatformSettingsService`, `ContactInquiryService`, DTOs, `ContactInquirySubmitted` | `InquiryFormTest`, `PlatformSettingsServiceTest` | Done (pattern) |
-| 10.3 | Livewire components | Account (3), Platform `ContactSettings`, Marketing `InquiryForm` | `ProfileTest`, `ContactSettingsTest`, `InquiryFormTest` | Partial (domain components later) |
-| 11 | Marketing website (home, features, pricing, registration, demo, FAQ, contact) | `marketing/*` views | `MarketingPagesTest`, `InquiryFormTest` | Done except registration (Phase 02) |
+| 10 | Typed services/DTOs, events after commit, thin controllers/Livewire | Phase 01 services plus `TenantRegistrationService`, `TenantStatusService`, `TenantResolver`, `AuditService`, `TenantRegistrationData`, `TenantRegistered`/`TenantStatusChanged` | `OnboardingTest`, `TenantManagementTest` | Done (pattern) |
+| 10.3 | Livewire components | Account (3), Platform `ContactSettings`, `TenantTable`, Tenant `SetupChecklist`, Marketing `InquiryForm` | `TenantLivewireTest`, `TenantManagementTest`, … | Partial (domain components later) |
+| 11 | Marketing website (home, features, pricing, registration, demo, FAQ, contact) | `marketing/*`, `onboarding/register` | `MarketingPagesTest`, `InquiryFormTest`, `OnboardingTest` | Done |
 | 11 | Platform / tenant / customer layouts | `layouts/*` | `PlatformAccessTest`, `ProfileTest`, `ErrorPagesTest` (customer area) | Done (shells) |
 | 11 | UI standards: Tabler/Bootstrap 5, validation, empty states, light/dark, dynamic nav | layouts, `NavigationBuilder`, theme switcher | `ThemeTest`, screenshots | Done (foundation) |
 | 11.3 | Proposed plans | `config/marketing.php`, `/pricing` labelled indicative | `MarketingPagesTest` | Done (display only; billing Phase 04) |
+| 12 | Registration abuse controls (rate limit, honeypot, reserved slugs, verified email) | `throttle:registration`, `RegisterRestaurantRequest`, `TenantSlug` | `OnboardingTest`, `TenancyRulesTest` | Done |
 | 12 | Authentication: throttling, secure sessions | `AuthenticationService`, rate limiters, session config | `LoginTest`, `PasswordResetTest`, `EmailVerificationTest`, `ProfileTest` | Done |
 | 12 | Web security: HTTPS, CSRF, escaped output, parameterised queries | Laravel CSRF, Blade escaping, Eloquent, `SecurityHeaders`, HSTS option | `SecurityBoundaryTest`, `ErrorPagesTest` | Done (CSP pending) |
 | 12 | Privacy/data minimisation | inquiries store no IP; no national IDs | `InquiryFormTest` | Partial |
@@ -38,4 +49,4 @@ SRS: *MezaPlus System Design & SRS* v1.0 (03 Dec 2026). Status values: **Done** 
 | 13 | Deployment commands, ProductionSeeder | `docs/deployment.md`, `ProductionSeeder` | `SchemaAndSeedingTest`, CI fresh install | Done |
 | 13 | Scheduled jobs | — | — | Pending (feature phases) |
 | 14 | Acceptance: both languages, mobile rendering, migrations on target engine | tests + CI + screenshots | as above | Partial (hosting verification at deployment) |
-| 16 | Phase-by-phase delivery, documentation, no placeholders for critical operations | `docs/*` | — | Done for Phase 01 |
+| 16 | Phase-by-phase delivery, documentation, no placeholders for critical operations | `docs/*` | — | Done for Phases 01–02 |

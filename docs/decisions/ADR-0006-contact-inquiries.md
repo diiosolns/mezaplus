@@ -1,6 +1,6 @@
 # ADR-0006: Store marketing contact and demo inquiries
 
-**Status:** Accepted — **SRS addition, owner confirmation requested.**
+**Status:** Accepted — SRS addition confirmed by the owner (Phase 02 decision 11, 2026-12-06).
 
 ## Context
 SRS §11 requires contact and demo pages; it does not define where requests go. Email-only delivery loses requests

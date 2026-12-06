@@ -22,7 +22,9 @@ MAIL_MAILER=smtp           # with MAIL_HOST/PORT/USERNAME/PASSWORD/FROM_ADDRESS
 | Variable | Default | Meaning |
 |---|---|---|
 | `MEZAPLUS_DISPLAY_TIMEZONE` | `Africa/Dar_es_Salaam` | Time zone for displaying dates (storage is always UTC) |
-| `MEZAPLUS_PLATFORM_OWNER_EMAILS` | empty (nobody) | Comma-separated platform owner emails (ADR-0005) |
+| `MEZAPLUS_PLATFORM_OWNER_EMAILS` | empty | **Legacy.** Read only by the one-off `mezaplus:platform:bootstrap-owners` upgrade command; grants no access by itself (ADR-0010) |
+| `TENANCY_REGISTRATION_ENABLED` | `true` | Show and accept the public `/register` restaurant form |
+| `TENANCY_REQUIRES_APPROVAL` | `true` | New self-service restaurants start `pending` until a platform user approves them; `false` makes them `active` immediately |
 | `MEZAPLUS_CONTACT_PHONE` | `+255752194092` | Seed value for the public phone (only used if not yet in DB) |
 | `MEZAPLUS_CONTACT_EMAIL` | `support@mezaplus.nizybit.pw` | Seed value for the public support email |
 | `MEZAPLUS_PASSWORD_CHECK_COMPROMISED` | `false` | Check new passwords against Have I Been Pwned (needs outbound HTTPS) |
@@ -38,6 +40,7 @@ After changing `.env` on a server with cached config, run `php artisan config:ca
 or with `php artisan mezaplus:platform:contact --phone=… --email=…`. Seeders never overwrite them.
 
 ## Fixed application settings
+- `config/tenancy.php`: slug length/pattern and the reserved slug list, business types, default plan intent (`trial`).
 - `config/app.php` `timezone` = `UTC` (do not change).
 - `config/database.php` mysql/mariadb: `engine=InnoDB`, `timezone=+00:00`, `utf8mb4_unicode_ci`.
 - `config/marketing.php`: indicative plans shown on `/pricing` (SRS §11.3).

@@ -2,7 +2,30 @@
 
 All notable changes are recorded here. Versions follow the phase delivery plan (SRS §15).
 
-## [Unreleased] — Phase 01: Application foundation
+## [Unreleased] — Phase 02: Multi-tenancy and onboarding
+
+### Added
+- Shared-database tenancy (ADR-0011): `TenantContext`, fail-closed `BelongsToTenant` scope, `ResolveTenant`,
+  `EnsureTenantMembership`, `EnsureTenantActive` middleware, tenant-aware Livewire components and queued jobs,
+  tenant-prefixed cache keys.
+- Tables: `tenants`, `tenant_settings`, `permissions`, `roles`, `role_permissions`, `platform_user_roles`,
+  `tenant_memberships`, `membership_roles`, `branches`, `menus`, `activity_logs` (additive migrations).
+- Self-service restaurant registration at `/register` (rate-limited, honeypot, reserved slugs, live slug suggestion);
+  one transaction creates the restaurant, settings, owner membership, "Main Branch" and a draft "Main Menu"
+  (ADR-0012). New restaurants start pending until approved (`TENANCY_REQUIRES_APPROVAL`).
+- Platform → Restaurants: searchable list, details, approve/activate/suspend/archive (row-locked, audited) and
+  platform-created restaurants for new or existing owner accounts.
+- Restaurant workspace `/app/{slug}` with dashboard and setup checklist; "My restaurants" and a restaurant switcher.
+- Permission catalogue (6 platform + 47 restaurant permissions) with 3 platform and 9 restaurant system roles.
+- Append-only activity log (`AuditService`).
+- Commands `mezaplus:platform:role` and `mezaplus:platform:bootstrap-owners`; `mezaplus:create-platform-admin --role`.
+
+### Changed
+- Platform access now comes from platform roles (ADR-0010). `MEZAPLUS_PLATFORM_OWNER_EMAILS` no longer grants
+  access; run `mezaplus:platform:bootstrap-owners` once when upgrading (ADR-0005 superseded).
+- Marketing "Register" calls to action open `/register`. Pagination uses the Bootstrap 5 theme.
+
+## Phase 01: Application foundation — merged 2026-12-06 (`7c41166`)
 
 ### Added
 - Laravel 13.45.0 application with Livewire 4.4.11 (Alpine bundled once), Tabler 1.8.1 / Bootstrap 5, Vite 8.
