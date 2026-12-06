@@ -174,7 +174,8 @@ class TenantManagementTest extends TestCase
 
         $actions = \DB::table('activity_logs')->where('tenant_id', $tenant->id)->where('action', 'tenant.status_changed')
             ->orderBy('id')->pluck('metadata')->map(fn ($m) => json_decode($m, true))->all();
-        $this->assertSame([
+        // assertEquals: MySQL's JSON type normalises key order (MariaDB keeps insertion order).
+        $this->assertEquals([
             ['from' => 'pending', 'to' => 'active'],
             ['from' => 'active', 'to' => 'suspended', 'reason' => 'Unpaid invoice'],
             ['from' => 'suspended', 'to' => 'active'],
