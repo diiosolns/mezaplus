@@ -2,8 +2,21 @@
 
 namespace Tests;
 
+use App\DTOs\Tenancy\TenantRegistrationData;
+use App\DTOs\Tenancy\TenantRegistrationResult;
+use App\Enums\Tenancy\RegistrationSource;
+use App\Enums\Tenancy\TenantStatus;
+use App\Models\Access\Role;
+use App\Models\Tenancy\Tenant;
+use App\Models\Tenancy\TenantMembership;
 use App\Models\User;
+use App\Services\Access\PlatformAccessService;
+use App\Services\Tenancy\TenantRegistrationService;
+use App\Support\TenantContext;
+use Closure;
+use Database\Seeders\AccessCatalogSeeder;
 use Illuminate\Foundation\Testing\TestCase as BaseTestCase;
+use Illuminate\Support\Str;
 
 abstract class TestCase extends BaseTestCase
 {
@@ -15,11 +28,68 @@ abstract class TestCase extends BaseTestCase
         $this->withoutVite();
     }
 
-    protected function platformOwner(array $attributes = []): User
+    protected function seedAccessCatalog(): void
     {
+        if (! Role::query()->exists()) {
+            $this->seed(AccessCatalogSeeder::class);
+        }
+    }
+
+    /** A verified, active user holding a platform role (default: owner). */
+    protected function platformOwner(array $attributes = [], string $role = 'owner'): User
+    {
+        $this->seedAccessCatalog();
         $user = User::factory()->create($attributes);
-        config(['mezaplus.platform_owner_emails' => [strtolower($user->email)]]);
+        app(PlatformAccessService::class)->grantRole($user, $role);
 
         return $user;
+    }
+
+    /**
+     * Onboards a restaurant through the real registration service and sets its status.
+     */
+    protected function registerTenant(array $input = [], ?User $owner = null, TenantStatus $status = TenantStatus::Active): TenantRegistrationResult
+    {
+        $this->seedAccessCatalog();
+        $owner ??= User::factory()->create();
+        $name = $input['restaurant_name'] ?? 'Mama '.Str::title(Str::random(6));
+
+        $result = app(TenantRegistrationService::class)->register(TenantRegistrationData::fromInput([
+            'restaurant_name' => $name,
+            'slug' => $input['slug'] ?? Str::slug($name).'-'.strtolower(Str::random(4)),
+            'business_type' => $input['business_type'] ?? 'restaurant',
+            'locale' => $input['locale'] ?? 'en',
+        ], RegistrationSource::Platform, $owner));
+
+        if ($status !== TenantStatus::Active) {
+            $result->tenant->forceFill(['status' => $status])->save();
+        }
+
+        return $result;
+    }
+
+    /**
+     * @template T
+     *
+     * @param  Closure(Tenant): T  $callback
+     * @return T
+     */
+    protected function inTenant(Tenant $tenant, Closure $callback): mixed
+    {
+        return app(TenantContext::class)->run($tenant, $callback);
+    }
+
+    /** Adds a (non-owner) member holding the given system role. */
+    protected function addMember(Tenant $tenant, string $roleCode = 'waiter', ?User $user = null, string $status = 'active'): TenantMembership
+    {
+        $user ??= User::factory()->create();
+
+        return $this->inTenant($tenant, function (Tenant $tenant) use ($user, $roleCode, $status): TenantMembership {
+            $membership = TenantMembership::factory()->create(['user_id' => $user->id, 'status' => $status]);
+            $role = Role::query()->forTenant($tenant->id)->where('code', $roleCode)->firstOrFail();
+            $membership->roles()->attach($role->id, ['tenant_id' => $tenant->id]);
+
+            return $membership;
+        });
     }
 }
