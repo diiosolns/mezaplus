@@ -3,7 +3,7 @@
 SRS §08: platform roles (Owner, Administrator, Support), restaurant roles and a `module.action` permission catalogue.
 Single source of truth: `App\Support\Access\PermissionCatalog`, seeded by `AccessCatalogSeeder` (part of
 `ProductionSeeder`, idempotent). Decisions: [ADR-0010](decisions/ADR-0010-platform-roles.md),
-[ADR-0011](decisions/ADR-0011-tenancy-model.md).
+[ADR-0011](decisions/ADR-0011-tenancy-model.md), [ADR-0013](decisions/ADR-0013-access-model-and-invitations.md).
 
 ## How a check is decided
 `Gate::before` sends every catalogue code to the service of its scope; anything else falls through to explicit gates
@@ -12,7 +12,7 @@ and policies.
 | Scope | Service | Granted when | Fails closed when |
 |---|---|---|---|
 | `platform.*` | `PlatformAccessService::can()` | Active, email-verified user with a platform role (`platform_user_roles`) whose role holds the code | Unknown or tenant code, inactive/unverified user, no role |
-| tenant (`dashboard.view`, `menus.publish`, …) | `TenantAccessService::can()` | Active user with an **active membership of the tenant in context** (or the tenant passed explicitly); the owner membership holds every tenant code; other members via `membership_roles` → system role (or the tenant's own custom role, Phase 03) | No tenant context, unknown or platform code, inactive user/membership, other tenant |
+| tenant (`dashboard.view`, `menus.publish`, …) | `TenantAccessService::can()` | Active user with an **active membership of the tenant in context** (or the tenant passed explicitly); the owner membership holds every tenant code; other members via `membership_roles` → system role or the restaurant's own custom role. With a branch: the branch must also be in the member's scope (`branch_scope = all`, or listed in `membership_branches`) | No tenant context, unknown or platform code, inactive user/membership, other tenant, branch outside scope |
 
 Platform roles never grant restaurant permissions, and restaurant memberships never grant platform permissions
 (tested in `PlatformAccessTest`, `TenantAccessTest`). Platform users who are not members get **404** on `/app/{tenant}`.
@@ -24,11 +24,14 @@ Platform roles never grant restaurant permissions, and restaurant memberships ne
 | `platform.tenants.view` | ✓ | ✓ | ✓ | `TenantController@index/show`, `TenantTable` (every request, `boot()`) |
 | `platform.tenants.create` | ✓ | ✓ | — | `TenantController@create`, `StoreTenantRequest::authorize()` |
 | `platform.tenants.status` | ✓ | ✓ | — | `UpdateTenantStatusRequest::authorize()`; status form hidden otherwise |
+| `platform.users.view` | ✓ | ✓ | ✓ | `UserController@index/show`, `Platform\UserTable` |
+| `platform.users.manage` | ✓ | ✓ | — | `UserPolicy::changeStatus` (suspend/reactivate; never self or a platform Owner) |
+| `platform.roles.manage` | ✓ | — | — | `UserPolicy::manageRoles` (grant/revoke platform roles in the UI) |
 | `platform.settings.manage` | ✓ | — | — | `SettingsController`, `ContactSettings::mount()` and `save()` |
 | `platform.audit.view` | ✓ | ✓ | — | catalogue only (audit log screen pending) |
 
 Management: `php artisan mezaplus:create-platform-admin [--role=owner|administrator|support]`,
-`php artisan mezaplus:platform:role grant|revoke <email> <role>`. Grants and revocations are written to `activity_logs`. Revoking the last Owner is refused (row-locked check).
+`php artisan mezaplus:platform:role grant|revoke <email> <role>`, or **Platform → Users** (Owner only). Grants and revocations are written to `activity_logs`. Revoking the last Owner is refused (row-locked check).
 
 ## Tenant permission catalogue (SRS §08) — 47 codes
 dashboard.view · branches.view/create/update/delete · employees.view/create/update/deactivate · roles.view/manage ·
@@ -38,8 +41,8 @@ loyalty.view/configure/award/adjust/redeem · customers.view/manage/export · fe
 reports.view/export · branding.manage · settings.manage · subscription.view/manage · audit_logs.view
 
 ## System restaurant roles
-Following the SRS §08 capability matrix. Roles the matrix does not detail use the narrowest reasonable set;
-restaurants define custom roles from Phase 03.
+Following the SRS §08 capability matrix. Roles the matrix does not detail use the narrowest reasonable set.
+Every row below is asserted permission-by-permission and screen-by-screen in `RoleCapabilitiesTest`.
 
 | Role (code) | Permissions |
 |---|---|
@@ -53,7 +56,20 @@ restaurants define custom roles from Phase 03.
 | Analyst (`analyst`) | dashboard.view, reports.view/export, customers.view, feedback.view |
 | Read Only (`read_only`) | every `*.view` except subscription and audit logs |
 
-System roles are defined in code and re-synchronised by the seeder; they are not editable in the application.
+System roles are defined in code and re-synchronised by the seeder; they are read-only in the application but can be
+**cloned** into a custom role.
+
+**Owner-only:** `subscription.manage` (`PermissionCatalog::OWNER_ONLY`) is held only by the owner membership and can
+never be put in a custom role.
+
+## Custom roles and no privilege escalation (Phase 03, ADR-0013)
+- Restaurants create custom roles (`roles.manage`) from permissions **the editor holds**; owner-only codes excluded.
+- An actor assigns only roles whose permissions ⊆ their own, and only branches within their own scope (`all` only if
+  they have `all`). The Owner role is never assignable; ownership moves only by transfer.
+- An actor manages (edits access/details, deactivates) only members whose permissions and branches ⊆ theirs; never
+  the owner, never themselves.
+- Creating/deleting branches and changing the primary branch need an all-branch member.
+- Enforced by `AccessAuthority` in the services **and** the policies; tested in `PrivilegeEscalationTest`.
 
 ## Enforced in Phase 02
 | Where | Check |
@@ -63,11 +79,23 @@ System roles are defined in code and re-synchronised by the seeder; they are not
 | `/account/restaurants/{tenant}/switch` | active membership required (404 otherwise) |
 | `/register` | `tenancy.registration.enabled`; guests vs signed-in users (a signed-in user can only register for themselves) |
 
+## Enforced in Phase 03
+| Where | Check |
+|---|---|
+| `/app/{tenant}/employees*` | `tenant.permission:employees.view/create/update/deactivate` + `TenantMembershipPolicy` (authority over the target) |
+| ownership transfer | owner membership only (`transferOwnershipTo`), password + typed slug, `throttle:auth` |
+| `/app/{tenant}/roles*` | `tenant.permission:roles.view/manage` + `RolePolicy` (custom roles of this restaurant only; editor's permissions) |
+| `/app/{tenant}/branches*` | `tenant.permission:branches.*` + `tenant.branch` + `BranchPolicy` |
+| `EmployeeTable`, `InvitationTable` | `mount()`/`render()` `viewAny`; every action re-authorizes against the record |
+| `/platform/users*` | `platform.users.view/manage`, `platform.roles.manage` via `UserPolicy` |
+
 ## Conventions for later phases
 - Check on **every** controller action, Livewire action and API endpoint, not only in navigation.
+- Use `tenant.permission:<code>` on routes and `tenant.branch` on routes with a branch parameter; pass the branch to
+  `TenantAccessService::can()` in policies for branch-owned records.
 - Navigation items declare an `ability` in `config/navigation.php`; hidden items are still enforced server-side.
 - New permission codes go into `PermissionCatalog` (and `docs/permissions.md`); the seeder adds them.
 
 ## Pending
-Employee invitations, custom roles, branch restrictions (`membership_branches`, `EnsureBranchAccess`,
-`EnsurePermission`) — Phase 03. Subscription feature checks — Phase 04.
+Subscription and feature checks (`EnsureSubscriptionActive`, `EnsureFeatureEnabled`, plan limits on employees and
+branches) — Phase 04. Owner MFA — Phase 12. Audit log viewer (`audit_logs.view`, `platform.audit.view`) — later phase.

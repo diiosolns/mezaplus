@@ -46,6 +46,16 @@ Never run `migrate:fresh`, `migrate:reset` or `db:wipe` against real data. Take 
    `/platform`. Afterwards the variable can be emptied.
 4. Optionally set `TENANCY_REGISTRATION_ENABLED` / `TENANCY_REQUIRES_APPROVAL`, then `php artisan config:cache`.
 
+### Upgrading a Phase 02 installation to Phase 03
+1. Back up the database.
+2. Deploy the code, then `php artisan migrate --force` — 5 additive migrations. Two of them add `public_id` to
+   `tenant_memberships` and `roles` and backfill a ULID per existing row (fast; one UPDATE per row). Existing
+   memberships get `branch_scope = all`, so nobody loses access.
+3. `php artisan db:seed --class=ProductionSeeder --force` — adds `platform.users.view`, `platform.users.manage`,
+   `platform.roles.manage` and grants them to the platform roles (idempotent).
+4. Optionally set `TENANCY_INVITATION_TTL_DAYS`, then `php artisan optimize`.
+5. Make sure the queue cron runs: invitation and "added to restaurant" emails are queued.
+
 ## Cron (cPanel → Cron Jobs, every minute)
 ```
 * * * * * cd /home/USER/mezaplus && php artisan schedule:run >> /dev/null 2>&1
@@ -56,10 +66,11 @@ when scheduled jobs arrive) or with a second cron entry:
 * * * * * cd /home/USER/mezaplus && php artisan queue:work database --stop-when-empty --max-time=50 --timeout=40 --tries=3 >> /dev/null 2>&1
 ```
 `retry_after` (config/queue.php, default 90 s) must stay above `--timeout`.
-Queued work so far: the contact-inquiry email and the new-restaurant notification to the support address.
+Queued work so far: the contact-inquiry email, the new-restaurant notification to the support address, and employee
+invitation / "added to restaurant" emails (invitation payloads are encrypted in the `jobs` table).
 
 ## Rollback
-Code: redeploy the previous release. Schema: Phase 01–02 migrations can be rolled back with
+Code: redeploy the previous release. Schema: Phase 01–03 migrations can be rolled back with
 `php artisan migrate:rollback --step=N` **only on an environment without real data**; on production restore
 from the pre-deployment backup instead.
 
