@@ -28,7 +28,22 @@
                     <input id="phone" type="tel" name="phone" value="{{ old('phone', $branch?->phone) }}" class="form-control @error('phone') is-invalid @enderror" maxlength="20">
                     @error('phone')<div class="invalid-feedback">{{ $message }}</div>@enderror
                 </div>
-                <p class="text-secondary mb-0">{{ __('Opening hours, tables and photos are added in a later release.') }}</p>
+                <div class="col-md-4 mb-3">
+                    <label class="form-label" for="latitude">{{ __('Latitude') }}</label>
+                    <input id="latitude" name="latitude" inputmode="decimal" value="{{ old('latitude', $branch?->latitude) }}" class="form-control @error('latitude') is-invalid @enderror" placeholder="-6.7924">
+                    @error('latitude')<div class="invalid-feedback">{{ $message }}</div>@enderror
+                </div>
+                <div class="col-md-4 mb-3">
+                    <label class="form-label" for="longitude">{{ __('Longitude') }}</label>
+                    <input id="longitude" name="longitude" inputmode="decimal" value="{{ old('longitude', $branch?->longitude) }}" class="form-control @error('longitude') is-invalid @enderror" placeholder="39.2083">
+                    @error('longitude')<div class="invalid-feedback">{{ $message }}</div>@enderror
+                </div>
+                <div class="col-md-4 mb-3 d-flex align-items-end">
+                    @if ($branch?->latitude !== null && $branch?->longitude !== null)
+                        <a class="btn btn-link px-0" href="https://www.openstreetmap.org/?mlat={{ $branch->latitude }}&amp;mlon={{ $branch->longitude }}#map=17/{{ $branch->latitude }}/{{ $branch->longitude }}" target="_blank" rel="noopener noreferrer">{{ __('Open in maps') }} <i class="ti ti-external-link" aria-hidden="true"></i></a>
+                    @endif
+                </div>
+                <p class="text-secondary mb-0 small">{{ __('Optional. Copy the coordinates from your map app (decimal degrees, both values together).') }}</p>
             </div>
             <div class="card-footer d-flex justify-content-between">
                 <a href="{{ route('tenant.branches.index', $tenant) }}" class="btn btn-link">{{ __('Cancel') }}</a>
@@ -38,6 +53,12 @@
     </div>
     @if ($branch)
         <div class="col-lg-4">
+            <div class="card mb-3">
+                <div class="list-group list-group-flush">
+                    <a class="list-group-item list-group-item-action" href="{{ route('tenant.branches.hours.edit', ['tenant' => $tenant, 'branch' => $branch]) }}"><i class="ti ti-clock me-2" aria-hidden="true"></i>{{ __('Opening hours') }}</a>
+                    <a class="list-group-item list-group-item-action" href="{{ route('tenant.branches.tables.index', ['tenant' => $tenant, 'branch' => $branch]) }}"><i class="ti ti-armchair me-2" aria-hidden="true"></i>{{ __('Tables') }}</a>
+                </div>
+            </div>
             <div class="card">
                 <div class="card-body">
                     <h2 class="card-title">{{ __('Status') }}: <span class="badge {{ $branch->status->badgeClass() }}">{{ $branch->status->label() }}</span>
