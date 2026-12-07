@@ -178,8 +178,9 @@ Owners and managers see Restaurant setup, Settings and Branding. Other staff do 
   only see and manage those branches' hours and tables. Tables do not count against your plan.
 
 ## Build your menu (for restaurant owners and managers)
-Open **Menus**. Your restaurant starts with one draft menu called *Main menu*. Customers cannot see any menu yet: the
-public menu and QR codes arrive in Phase 07. Until then **Preview** shows staff what customers will see.
+Open **Menus**. Your restaurant starts with one draft menu called *Main menu*. Customers see only **published**
+menus, through your QR codes or at `/r/your-restaurant`. **Preview** shows staff what customers will see, drafts
+included.
 
 - **Menu items** is your item library. Add each dish or drink once (name, price in TZS such as `15,000`, optional
   description up to 1,000 characters, preparation time, photos, sizes, add-ons, dietary tags and allergens) and place
@@ -205,6 +206,32 @@ public menu and QR codes arrive in Phase 07. Until then **Preview** shows staff 
 - **Availability:** set a different price at a branch, or mark an item or a size **sold out** there. Staff limited
   to some branches can change only their branches' prices and availability; everything else needs a manager with
   all branches.
+
+## QR codes and your customer menu (for restaurant owners, managers and marketing staff)
+Open **QR codes**. A QR code opens your published menu on the customer's phone, in English or Swahili, without an
+app or an account. The code never changes when you edit menus, prices or opening hours, so you print it once.
+
+- **Before printing:** check that your menu is published, and ask your platform administrator to confirm the site runs
+  on its final web address (the address inside the code cannot be changed after printing).
+- **New QR code:** choose what it opens. **Whole restaurant** (shop window, flyers), **Branch** (that branch's prices
+  and availability) or **Table** (records which table was scanned). Campaign, loyalty and feedback codes come later.
+  Pick a colour (dark enough to scan; light colours are refused), an optional printed label up to 40 characters, the
+  logo in the middle, and the caption "Scan for the menu / Changanua kuona menyu". The preview updates as you type.
+- **Codes for every table:** creates a code for each active table of a branch that has none, then **Print sheet**
+  downloads an A4 PDF with six codes per page, ready to cut.
+- **Download:** a PDF card (A6 for table stands, A5 for walls), a PNG (512, 1024 or 2048 pixels) or an SVG for a
+  designer. Print at full size, on white paper, without stretching; test-scan one copy before printing many.
+- **Deactivate** stops a code: customers who scan it see a "not available" page. **Activate** brings it back. Codes
+  are never deleted, and tables or branches with codes cannot be deleted (set them inactive instead). Only active
+  codes count against your plan's QR code limit.
+- **Scans (30 days)** shows how often each code was scanned. A scan shows interest, not a sale. MezaPlus counts
+  visits without asking customers to sign in and without storing their IP address; browsers that ask not to be
+  tracked are counted only as anonymous scans.
+- **What customers see:** your branding, the branch's prices and sold-out items, search, categories, featured items,
+  sizes, add-ons, dietary tags and allergens, and today's opening hours. Drafts, hidden and archived items never
+  appear. If your subscription is restricted, customers see "menu temporarily unavailable" until it is renewed.
+- Staff limited to some branches see and manage only their branches' codes; whole-restaurant codes need a member
+  with all branches.
 
 ## Language and theme
 Visitors switch language (EN/SW) and theme (light/dark/system) from the top bar; signed-in users' choices are saved

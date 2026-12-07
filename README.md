@@ -4,14 +4,16 @@ Multi-tenant restaurant SaaS for **digital menus, permanent QR codes, promotiona
 built for restaurants in Tanzania (English/Swahili, TZS, Africa/Dar_es_Salaam). A mobile app may follow later;
 this repository is the web application.
 
-> Status: **Phase 06 — Digital menu management** (ready for review; Phases 01–05 merged).
+> Status: **Phase 07 — Dynamic QR codes and mobile customer portal** (ready for review; Phases 01–06 merged).
 > See [docs/PROJECT_STATUS.md](docs/PROJECT_STATUS.md).
 > Restaurants register on a plan with a 14-day trial; owners run a workspace at `/app/{slug}` (staff, roles,
 > branches with opening hours and tables, restaurant profile, branding, **menus with categories, an item library,
 > sizes, modifiers, dietary tags, allergens, photos, branch prices, schedules and a draft → published → archived
-> lifecycle with a staff-only preview**, subscription and invoices). The platform manages plans, subscriptions,
+> lifecycle with a staff-only preview**, **permanent QR codes for the restaurant, branches and tables with PNG/SVG/PDF
+> exports**, subscription and invoices). Customers scan a code and browse the published menu at `/r/{slug}` on
+> their phone, in English or Swahili, without an account; scans and visits are counted without storing IP addresses. The platform manages plans, subscriptions,
 > invoices and manually confirmed payments; plan limits are enforced. There is **no payment gateway** and **no
-> ordering**. The public menu, QR codes, offers and loyalty arrive in Phases 07–12 and are **not implemented yet**.
+> ordering**. Offers, customer accounts, loyalty and analytics arrive in Phases 08–12 and are **not implemented yet**.
 
 ## Stack
 
@@ -63,7 +65,8 @@ php artisan mezaplus:billing:backfill
 
 ## Tests
 
-Tests run against real MySQL/MariaDB (database `mezaplus_testing`):
+Tests run against real MySQL/MariaDB (database `mezaplus_testing`). The QR export tests also need `pdftoppm` and `rsvg-convert`
+(`sudo apt-get install poppler-utils librsvg2-bin`); without them those checks are skipped with a message. Run:
 
 ```bash
 DB_USERNAME=... DB_PASSWORD=... php artisan test

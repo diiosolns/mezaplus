@@ -42,6 +42,9 @@ Migrations are additive; never `migrate:fresh`/`reset` on real data.
 | 30 | `2026_12_10_100300_create_menu_items_tables` | `menu_items`, `menu_item_categories`, `menu_item_translations`, `menu_item_images`, `menu_item_variants`, `menu_item_branches`, `variant_branch_prices` |
 | 31 | `2026_12_10_100400_create_menu_modifier_tables` | `modifier_groups`, `modifier_options`, `menu_item_modifier_groups` |
 | 32 | `2026_12_10_100500_create_dietary_and_allergen_tables` | `dietary_tags`, `menu_item_dietary_tags`, `allergens` (global), `menu_item_allergens` |
+| 33 | `2026_12_11_100100_create_qr_codes_table` | `qr_codes`; unique index `restaurant_tables_branch_id_uq (tenant_id, branch_id, id)` |
+| 34 | `2026_12_11_100200_create_visitor_sessions_table` | `visitor_sessions` |
+| 35 | `2026_12_11_100300_create_tracking_events_tables` | `qr_scan_events`, `engagement_events` |
 
 Migration 1 replaces the Laravel skeleton's users migration before any deployment (no data existed).
 
@@ -402,7 +405,7 @@ replaces that date's regular hours, including the previous day's overnight spill
 | name | VARCHAR(60) NULL | e.g. "Garden terrace" |
 | capacity | TINYINT UNSIGNED NULL | 1–100 (validated) |
 | status | VARCHAR(20) default `active` | `active/inactive`; index `restaurant_tables_branch_status_ix` |
-| timestamps | | unique `restaurant_tables_tenant_id_uq (tenant_id, id)` for Phase 07 QR codes |
+| timestamps | | unique `restaurant_tables_tenant_id_uq (tenant_id, id)`; since Phase 07 also unique `restaurant_tables_branch_id_uq (tenant_id, branch_id, id)`, the target of the QR code table key (a table with QR codes cannot be deleted) |
 
 ## Phase 06 tables (digital menu — ADR-0016)
 
@@ -483,11 +486,53 @@ cascade both ways.
 allergens, inserted by `MenuReferenceSeeder`. Pivot `menu_item_allergens` (T): `menu_item_id` (cascade),
 `allergen_id` (restrict); unique `(menu_item_id, allergen_id)`.
 
+## Phase 07 tables (QR codes and engagement — ADR-0017)
+
+All tenant-owned (T): `tenant_id` FK to `tenants` (restrict) and the `BelongsToTenant` scope.
+
+### qr_codes (SRS §07.5) — T
+| Column | Type | Notes |
+|---|---|---|
+| id, tenant_id | | unique `qr_codes_tenant_id_uq (tenant_id, id)` (target of the scan events key) |
+| public_id | CHAR(26) | ULID for staff URLs; unique `qr_codes_public_id_uq` |
+| public_token | VARCHAR(32) `ascii_bin` | 20-character base62 random token in `/q/{token}`; **globally** unique `qr_codes_token_uq`, case-sensitive; never changed |
+| type | VARCHAR(20) | `restaurant`, `branch`, `table` (enabled); `campaign`, `loyalty`, `feedback` (reserved) |
+| branch_id | BIGINT NULL | composite FK `qr_codes_branch_fk (tenant_id, branch_id)` → `branches`, **restrict** |
+| table_id | BIGINT NULL | composite FK `qr_codes_table_fk (tenant_id, branch_id, table_id)` → `restaurant_tables (tenant_id, branch_id, id)`, **restrict** |
+| campaign_id | BIGINT NULL | no FK until `campaigns` exists (Phase 08) |
+| name | VARCHAR(80) | staff-facing name |
+| status | VARCHAR(20) default `active` | `active/inactive`; index `qr_codes_tenant_status_ix (tenant_id, status, type)` |
+| design_settings | JSON NULL | `foreground` (#rrggbb, ≥ 4.5:1 on white), `logo`, `label` (≤ 40), `caption` |
+| created_by | BIGINT NULL | FK `users`, null on delete |
+| deactivated_at | TIMESTAMP NULL | |
+| timestamps | | index `qr_codes_branch_table_ix (tenant_id, branch_id, table_id)` |
+
+CHECK `qr_codes_destination_chk`: restaurant → no branch and no table; branch → branch, no table; table → branch and
+table; reserved types → no table.
+
+### visitor_sessions (SRS §07.5) — T
+`public_id` CHAR(64) `ascii_bin` = HMAC-SHA256 of the visitor cookie and the tenant id (unique
+`visitor_sessions_public_uq (tenant_id, public_id)`); `customer_id` BIGINT NULL (no FK until Phase 09);
+`device_type` VARCHAR(10) (`mobile/tablet/desktop`, deviation); `first_seen_at`, `last_seen_at`, `expires_at`
+(index; rows past it are deleted daily). Unique `(tenant_id, id)`. No IP address or user agent column.
+
+### qr_scan_events (SRS §07.5) — T
+`qr_code_id` (composite FK `(tenant_id, qr_code_id)` → `qr_codes`, restrict), `branch_id` and `table_id` (deviation)
+copied from the code at scan time (composite FKs, restrict), `visitor_id` (FK `visitor_sessions`, **set null** on
+delete), `customer_id` NULL (no FK yet), `device_type`, `scanned_at`. Indexes by tenant and time, code and time, branch
+and time. No `created_at`/`updated_at`.
+
+### engagement_events (SRS §07.5) — T
+`visitor_id` (FK, set null), `customer_id` NULL, `branch_id` (composite FK, cascade), `event_type` VARCHAR(30)
+(`visit`, `qr_scan`, `menu_view`, `item_view`), `subject_type` VARCHAR(30) NULL (`menu`, `menu_item`), `subject_id`,
+`occurred_at`. Indexes by type and time, subject, branch and time. No search words or other free text.
+
 ## Coordination with later phases (additive only)
 | Phase | Adds | References |
 |---|---|---|
-| 07 | `qr_codes` (restaurant, branch, table, campaign…), `qr_scan_events`, `visitor_sessions` | `restaurant_tables (tenant_id, id)`, `branches (tenant_id, id)`; public menus read through `MenuAvailabilityService` |
+| 08 | `campaigns` and companions, `coupons` (with `visitor_id`), `coupon_redemptions`, reversals | FK `qr_codes.campaign_id` → `campaigns`; `coupons.visitor_id` → `visitor_sessions (tenant_id, id)` |
+| 09 | `customers`, consent, verification | FKs for `customer_id` on `visitor_sessions`, `qr_scan_events`, `engagement_events` |
 
 ## Pending (later phases)
 
-QR, campaigns, coupons, customers, loyalty, feedback and notification tables are **not created yet**.
+Campaigns, coupons, customers, loyalty, feedback and notification tables are **not created yet**.
