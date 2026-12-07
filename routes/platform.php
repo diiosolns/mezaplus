@@ -4,6 +4,7 @@ use App\Http\Controllers\Platform\DashboardController;
 use App\Http\Controllers\Platform\SettingsController;
 use App\Http\Controllers\Platform\TenantController;
 use App\Http\Controllers\Platform\TenantStatusController;
+use App\Http\Controllers\Platform\UserController;
 use Illuminate\Support\Facades\Route;
 
 /*
@@ -21,3 +22,9 @@ Route::get('/tenants/create', [TenantController::class, 'create'])->name('tenant
 Route::post('/tenants', [TenantController::class, 'store'])->name('tenants.store');
 Route::get('/tenants/{tenant:public_id}', [TenantController::class, 'show'])->name('tenants.show');
 Route::patch('/tenants/{tenant:public_id}/status', [TenantStatusController::class, 'update'])->name('tenants.status');
+
+Route::get('/users', [UserController::class, 'index'])->name('users.index');
+Route::get('/users/{user}', [UserController::class, 'show'])->name('users.show');
+Route::patch('/users/{user}/status', [UserController::class, 'updateStatus'])->name('users.status');
+Route::post('/users/{user}/roles', [UserController::class, 'grantRole'])->name('users.roles.grant');
+Route::delete('/users/{user}/roles/{roleCode}', [UserController::class, 'revokeRole'])->where('roleCode', '[a-z_]+')->name('users.roles.revoke');
