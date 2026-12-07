@@ -17,5 +17,6 @@
 | [0013](ADR-0013-access-model-and-invitations.md) | Restaurant access model, invitations and ownership | Accepted (owner approved) |
 | [0014](ADR-0014-subscriptions-billing-and-features.md) | Subscriptions, manual billing and plan features | Accepted (owner approved) |
 | [0015](ADR-0015-restaurant-profile-branding-hours-and-tables.md) | Restaurant profile, branding, opening hours, tables and media | Accepted (owner approved) |
+| [0016](ADR-0016-digital-menu-management.md) | Digital menu management | Accepted (owner approved) |
 
 Format: Context · Decision · Consequences. Deviations from the SRS require owner approval.

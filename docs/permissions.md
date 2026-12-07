@@ -125,6 +125,23 @@ No new permission codes (ADR-0015); existing codes now guard real screens.
 
 Tables have no plan limit. Branch creation keeps its `branches.limit` reservation.
 
+## Enforced in Phase 06
+No new permission codes (ADR-0016). `MenuPolicy` / `MenuItemPolicy` add **all-branch scope** to every change: the menu
+is shared by all branches, so members limited to some branches can view menus and set branch availability only.
+
+| Where | Check |
+|---|---|
+| `/menus`, `/menus/{menu}`, `/menus/{menu}/preview`, `/menu-items`, `/modifier-groups` (read) | `menus.view` |
+| create a menu, an item, duplicate an item | `menus.create` + all-branch scope |
+| menu details, branches, schedule, order; categories (`CategorySorter`); item placement (`MenuBuilder`); items (`MenuItemForm`), photos, status; modifier groups; dietary tags | `menus.update` + all-branch scope; every Livewire action re-checks |
+| publish, unpublish, archive, restore | `menus.publish` + all-branch scope |
+| delete a menu or an archived item | `menus.delete` + all-branch scope |
+| branch prices and sold-out switches (`/menu-availability`, `AvailabilityManager`) | `menus.update` **for that branch** (`MenuPolicy::setBranchAvailability`, `TenantAccessService::can(…, branch:)`); the branch list shows only the member's branches and a branch outside the scope is 403 |
+| menu items | plan limit `menu_items.limit` (non-archived items; reserved on create, duplicate, restore) |
+
+System roles: Owner and Manager have all `menus.*`; Menu Manager has all `menus.*`; Branch Manager has `menus.view`
+and `menus.update` (usually limited to their branches, so availability only).
+
 ## Conventions for later phases
 - Check on **every** controller action, Livewire action and API endpoint, not only in navigation.
 - Use `tenant.permission:<code>` on routes and `tenant.branch` on routes with a branch parameter; pass the branch to

@@ -60,7 +60,12 @@ Plans, prices and plan features are runtime data, edited at **/platform/plans** 
 - `config/app.php` `timezone` = `UTC` (do not change).
 - `config/database.php` mysql/mariadb: `engine=InnoDB`, `timezone=+00:00`, `utf8mb4_unicode_ci`.
 - `config/media.php`: accepted types (JPEG, PNG, WebP by content; no SVG/GIF), 6000 px / 24 MP input limits,
-  WebP quality 82, logo (min 128×128, stored within 512×512) and cover (min 800×300, stored within 1920×1080) sizes.
+  WebP quality 82, logo (min 128×128, stored within 512×512) and cover (min 800×300, stored within 1920×1080) sizes;
+  since Phase 06 also `menu_item` and `category` (min 400×300, stored within 1200×1200).
+- `config/menu.php` (Phase 06, ADR-0016): category depth 2, 3 schedule windows a day, 4 photos per item, 10 sizes per
+  item, 20 options per modifier group, description ≤ 1,000 characters, preparation time ≤ 240 minutes, maximum price
+  100,000,000.00, public menu cache ≤ 86,400 s (it also expires at the next schedule boundary), the default dietary
+  tags and the 14 allergens (code → English name; Swahili names in `lang/sw.json`).
 - `throttle:uploads`: 20 image uploads a minute per user (`AppServiceProvider`).
 - `config/marketing.php`: SRS §11.3 plans, shown on `/pricing` only before the billing catalogue is seeded.
 - `config/features.php`: the SRS §11.3 feature catalogue (codes are fixed) and the proposed plans seeded once.

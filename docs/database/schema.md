@@ -37,6 +37,11 @@ Migrations are additive; never `migrate:fresh`/`reset` on real data.
 | 25 | `2026_12_09_100200_create_restaurant_profile_tables` | `restaurant_profiles`, `restaurant_branding`, `restaurant_social_links` |
 | 26 | `2026_12_09_100300_create_branch_hours_tables` | `branch_hours`, `branch_hour_exceptions` |
 | 27 | `2026_12_09_100400_create_restaurant_tables_table` | `restaurant_tables` |
+| 28 | `2026_12_10_100100_create_menu_structure_tables` | `menus` (+ `archived_at`), `menu_translations`, `menu_branches`, `menu_schedules` |
+| 29 | `2026_12_10_100200_create_menu_categories_tables` | `menu_categories`, `category_translations` |
+| 30 | `2026_12_10_100300_create_menu_items_tables` | `menu_items`, `menu_item_categories`, `menu_item_translations`, `menu_item_images`, `menu_item_variants`, `menu_item_branches`, `variant_branch_prices` |
+| 31 | `2026_12_10_100400_create_menu_modifier_tables` | `modifier_groups`, `modifier_options`, `menu_item_modifier_groups` |
+| 32 | `2026_12_10_100500_create_dietary_and_allergen_tables` | `dietary_tags`, `menu_item_dietary_tags`, `allergens` (global), `menu_item_allergens` |
 
 Migration 1 replaces the Laravel skeleton's users migration before any deployment (no data existed).
 
@@ -179,7 +184,7 @@ unique `platform_user_roles_uq (user_id, role_id)`. Only platform-scoped roles a
 `id`, `tenant_id` FK, `public_id` CHAR(26) unique, `name` VARCHAR(120), `slug` VARCHAR(60), `description` TEXT NULL,
 `status` VARCHAR(20) default `draft` (`draft`/`published`/`archived`), `sort_order` INT UNSIGNED, `published_at` NULL,
 timestamps. Unique `menus_tenant_slug_uq (tenant_id, slug)`, `menus_tenant_id_uq (tenant_id, id)`; index
-`menus_tenant_status_sort_ix`. Onboarding creates one draft menu; nothing reads menus publicly yet.
+`menus_tenant_status_sort_ix`. Onboarding creates one draft menu. Phase 06 adds `archived_at` (see below).
 
 ### activity_logs (SRS §07.8) — append-only
 `id`, `tenant_id` NULL (platform events) FK, `actor_type` VARCHAR(20) (`user`/`system`), `actor_id` NULL,
@@ -334,7 +339,7 @@ Phase 05 changes no existing table; `branches` already had `address`, `latitude`
 |---|---|---|
 | id, tenant_id | | FK `media_assets_tenant_fk`; unique `media_assets_tenant_id_uq (tenant_id, id)` |
 | public_id | CHAR(26) | ULID, unique `media_assets_public_id_uq`; used in URLs (addition) |
-| purpose | VARCHAR(20) | `logo` or `cover` (addition); index `media_assets_tenant_purpose_ix (tenant_id, purpose, created_at)` |
+| purpose | VARCHAR(20) | `logo`, `cover`, `menu_item`, `category` (addition; the last two since Phase 06); index `media_assets_tenant_purpose_ix (tenant_id, purpose, created_at)` |
 | disk | VARCHAR(20) | private disk (`MEDIA_DISK`) |
 | path | VARCHAR(191) | `tenants/{tenant public_id}/media/{ulid}.webp`, unique `media_assets_path_uq` |
 | mime_type | VARCHAR(50) | always `image/webp` (re-encoded) |
@@ -399,11 +404,89 @@ replaces that date's regular hours, including the previous day's overnight spill
 | status | VARCHAR(20) default `active` | `active/inactive`; index `restaurant_tables_branch_status_ix` |
 | timestamps | | unique `restaurant_tables_tenant_id_uq (tenant_id, id)` for Phase 07 QR codes |
 
+## Phase 06 tables (digital menu — ADR-0016)
+
+All are tenant-owned (T) except `allergens`: `tenant_id` FK to `tenants` (restrict) and the `BelongsToTenant` scope.
+Every link between tenant-owned rows uses a composite foreign key on `(tenant_id, …)`, so a pivot row can never join
+two restaurants (tested by inserting cross-tenant rows directly: MySQL error 1452). Prices are `DECIMAL(18,2)`.
+Rows owned by a menu, item, variant or group are deleted with it (cascade); media, allergens and modifier groups in
+use are protected (restrict). JSON `translations` columns hold `{"sw": "…"}` for short names (ADR-0016 §3).
+
+### menus — added column
+`archived_at` TIMESTAMP NULL (set when archived, cleared on restore or publish).
+
+### menu_translations, category_translations, menu_item_translations — T
+`id`, `tenant_id`, owner id (`menu_id` / `category_id` / `menu_item_id`, composite FK, cascade), `locale` VARCHAR(5),
+`name` (120 / 120 / 150), `description` TEXT NULL (addition), timestamps. Unique `(owner, locale)`. Only languages
+other than the restaurant's default are stored; the base fields hold the default language.
+
+### menu_branches (SRS §07.4) — T
+`menu_id`, `branch_id` (composite FKs to `menus` and `branches`, cascade); unique `menu_branches_menu_branch_uq`.
+No rows = offered at every branch.
+
+### menu_schedules (SRS §07.4) — T
+`menu_id` (cascade), `day_of_week` TINYINT (ISO 1 = Monday … 7), `starts_at`, `ends_at` TIME; index
+`menu_schedules_menu_day_ix`. End ≤ start runs past midnight. No rows = always available.
+
+### menu_categories (SRS §07.4) — T
+| Column | Type | Notes |
+|---|---|---|
+| id, tenant_id, menu_id | | composite FK → `menus`, cascade; unique `(tenant_id, id)` and `(tenant_id, menu_id, id)` |
+| parent_id | BIGINT NULL | composite FK `(tenant_id, menu_id, parent_id)` → `menu_categories (tenant_id, menu_id, id)`, cascade: a parent is always in the same menu |
+| public_id | CHAR(26) | unique |
+| name, slug | VARCHAR(120), VARCHAR(80) | unique `menu_categories_menu_slug_uq (menu_id, slug)` |
+| description | TEXT NULL | |
+| image_id | BIGINT NULL | composite FK → `media_assets`, restrict (one image per category) |
+| sort_order, status | INT, VARCHAR(20) | `active`/`hidden`; index `menu_categories_tree_ix (tenant_id, menu_id, parent_id, sort_order)` |
+
+### menu_items (SRS §07.4) — T, the item library
+| Column | Type | Notes |
+|---|---|---|
+| id, tenant_id | | unique `(tenant_id, id)` |
+| public_id | CHAR(26) | unique |
+| name, slug | VARCHAR(150), VARCHAR(160) | unique `menu_items_tenant_slug_uq (tenant_id, slug)` |
+| description | TEXT NULL | ≤ 1,000 characters (validated) |
+| base_price, currency | DECIMAL(18,2), CHAR(3) | currency copied from the restaurant (TZS) |
+| preparation_minutes | SMALLINT NULL | 1–240 |
+| is_featured | BOOLEAN | |
+| status | VARCHAR(20) | `active`/`hidden`/`archived`; index `menu_items_tenant_status_ix`; non-archived rows count against `menu_items.limit` |
+
+### menu_item_categories (SRS §07.4) — T
+`menu_item_id`, `category_id` (composite FKs, cascade), `sort_order`; unique `(category_id, menu_item_id)`.
+
+### menu_item_images (SRS §07.4) — T
+`menu_item_id` (cascade), `media_id` (composite FK → `media_assets`, restrict; unique), `sort_order`, `is_primary`.
+At most 4 per item, one primary (service rules).
+
+### menu_item_variants (SRS §07.4 "sizes") — T
+`menu_item_id` (cascade), `public_id`, `name` VARCHAR(80), `translations` JSON NULL, `price` DECIMAL(18,2), `status`
+(`active`/`inactive`), `sort_order`; unique `(tenant_id, id)`. At most 10 per item.
+
+### menu_item_branches, variant_branch_prices (SRS §07.4) — T
+`menu_item_branches`: `menu_item_id`, `branch_id`, `price_override` DECIMAL NULL, `is_available`; unique
+`(menu_item_id, branch_id)`. `variant_branch_prices`: `variant_id`, `branch_id`, `price` DECIMAL NULL, `is_available`;
+unique `(variant_id, branch_id)`. Composite FKs, cascade. A row exists only while it overrides something.
+
+### modifier_groups, modifier_options, menu_item_modifier_groups (SRS §07.4) — T
+`modifier_groups`: `public_id`, `name` VARCHAR(80), `translations`, `min_selection`, `max_selection`, `status`.
+`modifier_options`: `modifier_group_id` (cascade), `public_id`, `name`, `translations`, `additional_price`
+DECIMAL(18,2), `status`, `sort_order`. `menu_item_modifier_groups`: `menu_item_id` (cascade), `modifier_group_id`
+(restrict: a group in use cannot be deleted), `sort_order`; unique `(menu_item_id, modifier_group_id)`.
+
+### dietary_tags, menu_item_dietary_tags (SRS §07.4) — T
+`dietary_tags`: `code` VARCHAR(30) (default codes or `c-{ulid}`), `name` VARCHAR(60), `translations`, `is_default`,
+`sort_order`; unique `(tenant_id, code)`. Pivot `menu_item_dietary_tags` unique `(menu_item_id, dietary_tag_id)`,
+cascade both ways.
+
+### allergens (SRS §07.4) — global, not tenant-owned
+`code` VARCHAR(30) unique, `name` VARCHAR(60) (English; Swahili through `lang/sw.json`), `sort_order`. The 14 major
+allergens, inserted by `MenuReferenceSeeder`. Pivot `menu_item_allergens` (T): `menu_item_id` (cascade),
+`allergen_id` (restrict); unique `(menu_item_id, allergen_id)`.
+
 ## Coordination with later phases (additive only)
 | Phase | Adds | References |
 |---|---|---|
-| 06 | menu item images may reuse `media_assets` (new `purpose` values); `menu_translations`, `menu_branches`, `menu_schedules`, categories, items, variants, modifiers… | `menus (tenant_id, id)` |
-| 07 | `qr_codes` per restaurant table | `restaurant_tables (tenant_id, id)` |
+| 07 | `qr_codes` (restaurant, branch, table, campaign…), `qr_scan_events`, `visitor_sessions` | `restaurant_tables (tenant_id, id)`, `branches (tenant_id, id)`; public menus read through `MenuAvailabilityService` |
 
 ## Pending (later phases)
 

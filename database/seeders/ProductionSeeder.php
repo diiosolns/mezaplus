@@ -16,6 +16,7 @@ class ProductionSeeder extends Seeder
             PlatformSettingsSeeder::class,
             AccessCatalogSeeder::class,
             BillingCatalogSeeder::class,
+            MenuReferenceSeeder::class,
         ]);
     }
 }

@@ -154,6 +154,29 @@ Still to come: `EnsureSubscriptionActive`, `EnsureFeatureEnabled` (Phase 04), `R
   unique index decides races (`UniqueConstraintViolationException` → `DuplicateTableNumber`); ranges of up to 100.
 - `PublishReadinessService` (scoped) lists blocking and recommended items; later phases add items with `extend()`.
 
+## Digital menu (Phase 06, ADR-0016)
+
+- Models in `app/Models/Menu`: menus (+ translations, branches, schedules), categories (two levels, composite FK keeps
+  a parent in the same menu), the restaurant-wide **item library** (items, translations, sizes, branch prices, photos),
+  placements (`menu_item_categories`), modifier groups and options, dietary tags (per restaurant) and allergens
+  (global). Every tenant table uses `BelongsToTenant`; links are guarded twice: the service checks the tenant and the
+  composite foreign keys `(tenant_id, …)` refuse a cross-tenant row.
+- Services (`app/Services/Menu`): `MenuService` (lifecycle, publish check returning `MenuPublishCheck`, row locks),
+  `MenuCategoryService`, `MenuItemService` (create/duplicate/restore reserve `menu_items.limit` through
+  `FeatureAccessService` under the tenant lock), `ModifierGroupService`, `DietaryTagService`,
+  `MenuBranchOverrideService`, `MenuPricingService::resolve(item, branch, variant)` → `ResolvedPrice`, and
+  `MenuAvailabilityService` (`resolve()`, `publicMenu()`, `isAvailable()`, `nextChange()`), which never returns drafts
+  or archived menus and checks the restaurant status and subscription. `MenuViewBuilder` turns a menu into the
+  display array used by the preview and, in Phase 07, the public pages.
+- Schedules: `Support\Time\WeeklySchedule` (up to 3 windows a day, overnight windows, restaurant timezone).
+- Caching: `MenuCache` stores the active menu ids per branch and each rendered view per menu, branch and locale under
+  the tenant prefix; entries expire at the next schedule boundary (≤ 1 day). `MenuPublished`, `MenuUpdated` and
+  `MenuItemUpdated` are dispatched after commit; `InvalidateMenuCache` bumps the tenant's menu cache version.
+- UI: `MenuController` and friends stay thin; Livewire `MenuBuilder`, `CategorySorter`, `MenuItemForm` and
+  `AvailabilityManager` call the same services and re-check policies (`MenuPolicy`, `MenuItemPolicy`) on every action.
+  Reordering uses Alpine native drag-and-drop plus up/down buttons. The preview (`tenant.menus.preview`) is for
+  members only and renders drafts.
+
 ## Front end
 
 - `resources/js/app.js` imports Tabler's bundled Bootstrap JS and registers the Alpine `themeSwitcher` component on

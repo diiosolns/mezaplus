@@ -4,15 +4,18 @@ namespace Tests\Feature\Restaurant;
 
 use App\DTOs\Restaurant\ReadinessItem;
 use App\Enums\Tenancy\TenantStatus;
+use App\Livewire\Tenant\Menu\MenuItemForm;
 use App\Models\Menu\Menu;
 use App\Models\Restaurant\RestaurantProfile;
 use App\Models\Restaurant\RestaurantTable;
 use App\Models\Tenancy\Branch;
 use App\Services\Restaurant\BranchHoursService;
 use App\Services\Restaurant\PublishReadinessService;
+use App\Support\TenantContext;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Http\UploadedFile;
 use Illuminate\Support\Facades\Storage;
+use Livewire\Livewire;
 use Tests\TestCase;
 
 /**
@@ -80,6 +83,9 @@ class RestaurantSetupTest extends TestCase
         $this->post($this->tenantUrl($t, 'branches/'.$branch->public_id.'/tables/range'), ['from' => 1, 'to' => 12, 'prefix' => 'T', 'capacity' => 4])->assertSessionHasNoErrors();
         $this->post($this->tenantUrl($t, 'branding/logo'), ['image' => $this->png(300, 300)])->assertSessionHasNoErrors();
         $this->post($this->tenantUrl($t, 'branding/cover'), ['image' => $this->png(1200, 500)])->assertSessionHasNoErrors();
+        $this->assertFalse($this->readiness($t)['menu_items']->done, 'menu has items (Phase 06)');
+        app(TenantContext::class)->set($r->tenant, $r->membership);
+        Livewire::actingAs($r->owner)->test(MenuItemForm::class)->set('name', 'Chai')->set('base_price', '1500')->call('save')->assertHasNoErrors();
 
         $items = $this->readiness($t);
         $this->assertSame([], array_keys(array_filter($items, fn (ReadinessItem $i) => ! $i->done)), 'everything done');

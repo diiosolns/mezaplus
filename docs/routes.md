@@ -158,7 +158,42 @@ Phase 05 routes (ADR-0015). `{hourException}` and `{table}` are ULID `public_id`
 | PATCH | `/branches/{branch}/tables/{table}/status` | `tenant.branches.tables.status` | `branches.update`, `tenant.branch`; `active` / `inactive` |
 | DELETE | `/branches/{branch}/tables/{table}` | `tenant.branches.tables.destroy` | `branches.update`, `tenant.branch` |
 
-Reactivating an employee or branch, inviting and adding are quota-checked (`FeatureAccessService::reserve()`), so they
+Phase 06 routes (ADR-0016), all with `subscription.active`. `{menu}`, `{item}`, `{group}` and `{category}` are ULID
+`public_id`s bound inside the tenant; `{category}` is bound through the menu (`scopeBindings()`); `{image}` (a
+`menu_item_images` id) and `{tag}` (a `dietary_tags` id) are bound inside the tenant and the controller checks the image
+belongs to the item (404 otherwise). Policies (`MenuPolicy`, `MenuItemPolicy`) additionally require **all-branch scope**
+for every change except branch availability.
+
+| Method | URI (after `/app/{tenant}`) | Name | Route middleware / policy |
+|---|---|---|---|
+| GET | `/menus` | `tenant.menus.index` | `menus.view` |
+| POST | `/menus` | `tenant.menus.store` | `menus.create`; `name`, `description`, `translations[locale][name,description]` |
+| GET | `/menus/{menu}` | `tenant.menus.show` | `menus.view`; builder (Livewire `tenant.menu.category-sorter`, `tenant.menu.menu-builder`) |
+| GET | `/menus/{menu}/preview` | `tenant.menus.preview` | `menus.view`; staff preview, drafts included; `?branch=`, `?lang=` |
+| PUT | `/menus/{menu}` | `tenant.menus.update` | `menus.update` |
+| PUT | `/menus/{menu}/branches` | `tenant.menus.branches` | `menus.update`; `branches[]` (empty = all branches) |
+| PUT | `/menus/{menu}/schedule` | `tenant.menus.schedule` | `menus.update`; `week[1-7][][starts,ends]` (≤ 3 per day) |
+| POST | `/menus/{menu}/move` | `tenant.menus.move` | `menus.update`; `direction` = `up`/`down` |
+| POST | `/menus/{menu}/publish` | `tenant.menus.publish` | `menus.publish`; publish checks (ADR-0016 §8) |
+| POST | `/menus/{menu}/{action}` | `tenant.menus.transition` | `menus.publish`; `action` = `unpublish`, `archive`, `restore` |
+| DELETE | `/menus/{menu}` | `tenant.menus.destroy` | `menus.delete`; draft or archived, not the last menu |
+| POST/DELETE | `/menus/{menu}/categories/{category}/image` | `tenant.menus.categories.image.store`, `.destroy` | `menus.update` (store also `throttle:uploads`); `image` |
+| GET | `/menu-items` | `tenant.menu-items.index` | `menus.view`; `?q=`, `?status=`; dietary tags panel |
+| GET | `/menu-items/create`, `/menu-items/{item}/edit` | `tenant.menu-items.create`, `.edit` | `menus.create` / `menus.update` (Livewire `tenant.menu.menu-item-form`) |
+| PATCH | `/menu-items/{item}/status` | `tenant.menu-items.status` | `menus.update`; `active`/`hidden`/`archived` (restore is quota-checked) |
+| POST | `/menu-items/{item}/duplicate` | `tenant.menu-items.duplicate` | `menus.create`; quota-checked |
+| DELETE | `/menu-items/{item}` | `tenant.menu-items.destroy` | `menus.delete`; archived items only |
+| POST | `/menu-items/{item}/images` | `tenant.menu-items.images.store` | `menus.update`, `throttle:uploads`; `image`, `alt_text` (≤ 4 per item) |
+| POST | `/menu-items/{item}/images/{image}/primary` | `tenant.menu-items.images.primary` | `menus.update` |
+| DELETE | `/menu-items/{item}/images/{image}` | `tenant.menu-items.images.destroy` | `menus.update` |
+| GET | `/menu-availability` | `tenant.menu-availability` | `menus.update`; Livewire `tenant.menu.availability-manager` (branch prices and sold-out switches, limited to the member's branches) |
+| GET | `/modifier-groups` | `tenant.modifier-groups.index` | `menus.view` |
+| GET/POST | `/modifier-groups/create`, `/modifier-groups` | `tenant.modifier-groups.create`, `.store` | `menus.update` |
+| GET/PUT/DELETE | `/modifier-groups/{group}/edit`, `/modifier-groups/{group}` | `tenant.modifier-groups.edit`, `.update`, `.destroy` | `menus.update`; delete refused while items use the group |
+| POST | `/dietary-tags` | `tenant.dietary-tags.store` | `menus.update`; `tag_name`, `tag_translations[locale]` |
+| DELETE | `/dietary-tags/{tag}` | `tenant.dietary-tags.destroy` | `menus.update`; custom tags only |
+
+Reactivating an employee or branch, inviting, adding, and creating, duplicating or restoring a menu item are quota-checked (`FeatureAccessService::reserve()`), so they
 are refused while restricted or over the plan limit, with an explanatory message. Feature-gated module routes added later
 use `feature:<code>` (403 when the plan lacks it).
 
@@ -172,4 +207,5 @@ status. Further §09.2 routes arrive with their modules (Phases 03–11).
 
 ## Not yet registered (by design)
 `/q/{token}`, `/r/{tenant}/…` (SRS §09.3, Phase 07) return 404 — draft menus and pending restaurants are never
-public. There is no public route for logos and covers yet; Phase 07 adds one (ADR-0015). Tests assert no `customer.*` route exists yet and that every `tenant.*` route carries the tenant middleware.
+public. There is no public route for logos, covers, menu photos or published menus yet; Phase 07 adds them on top of
+`MenuAvailabilityService` (ADR-0015, ADR-0016). Tests assert no `customer.*` route exists yet and that every `tenant.*` route carries the tenant middleware.

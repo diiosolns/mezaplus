@@ -90,6 +90,19 @@ To roll back without real data, run `php artisan migrate:rollback --step=4`. Wit
 To roll back without real data, run `php artisan migrate:rollback --step=4` and delete `storage/app/private/tenants/*/media`.
 With real data, restore the pre-deployment backups instead.
 
+### Upgrading a Phase 05 installation to Phase 06
+1. Back up the database **and** `storage/app/private` (menu photos are stored there too).
+2. Deploy the code, then `php artisan migrate --force`: 5 additive migrations add `menus.archived_at` (nullable) and
+   create 19 tables (menu translations, branches and schedules; categories; items, item links, photos, sizes, branch
+   prices; modifier groups and options; dietary tags; allergens). No existing data changes; existing menus stay drafts.
+3. `php artisan db:seed --class=ProductionSeeder --force` — adds the 14 allergens (only missing rows; safe to re-run).
+   Existing restaurants get the default dietary tags the first time their item library is used.
+4. `php artisan optimize`. Menu changes invalidate their own cache entries (per restaurant); no cache flush needed.
+
+To roll back without real data, run `php artisan migrate:rollback --step=5` (drops the menu tables and
+`menus.archived_at`) and delete the menu photos from `storage/app/private/tenants/*/media`. With real data, restore the
+pre-deployment backups instead.
+
 ## Cron (cPanel → Cron Jobs, every minute)
 ```
 * * * * * cd /home/USER/mezaplus && php artisan schedule:run >> /dev/null 2>&1
@@ -106,7 +119,7 @@ invitation / "added to restaurant" emails (invitation payloads are encrypted in 
 subscription reminder/restriction emails.
 
 ## Rollback
-Code: redeploy the previous release. Schema: Phase 01–05 migrations can be rolled back with
+Code: redeploy the previous release. Schema: Phase 01–06 migrations can be rolled back with
 `php artisan migrate:rollback --step=N` **only on an environment without real data**; on production restore
 from the pre-deployment backup instead.
 
