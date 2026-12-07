@@ -19,7 +19,7 @@ use Illuminate\Support\Facades\Gate;
 use Illuminate\Validation\Rule;
 use Illuminate\View\View;
 
-/** SRS §09.2 tenant.branches.* — basic branch management (Phase 05 extends details). */
+/** SRS §09.2 tenant.branches.* — branch details and location; hours and tables have their own controllers. */
 class BranchController extends Controller
 {
     public function __construct(
@@ -38,7 +38,7 @@ class BranchController extends Controller
             'tenant' => $this->context->tenantOrFail(),
             'branches' => Branch::query()
                 ->when($ids !== null, fn ($q) => $q->whereIn('id', $ids ?? []))
-                ->withCount('memberships')
+                ->withCount(['memberships', 'tables'])
                 ->orderByDesc('is_primary')->orderBy('name')->get(),
             'limited' => $ids !== null,
             'canCreate' => Gate::allows('create', Branch::class),

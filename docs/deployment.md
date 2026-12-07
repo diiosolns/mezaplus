@@ -5,7 +5,8 @@ No production deployment has been performed. These are the steps for when one is
 ## Hosting prerequisites
 - PHP **8.3 or 8.4** CLI and web (same version), with extensions: `ctype`, `curl`, `dom`, `fileinfo`, `filter`,
   `hash`, `intl`, `mbstring`, `openssl`, `pcre`, `pdo`, `pdo_mysql`, `session`, `tokenizer`, `xml`, `zip`,
-  `gd` (or `imagick` for later media phases), `bcmath` recommended.
+  `gd` **with JPEG, PNG and WebP support** (required since Phase 05 for logo and cover uploads; check with
+  `php -r 'print_r(gd_info());'`), `bcmath` recommended.
 - MySQL **8.0+** or MariaDB **10.6+** (InnoDB, `utf8mb4`; large index prefixes are default on these versions).
   Laravel 13 itself supports MySQL 5.7+/MariaDB 10.3+, but MezaPlus CI only tests MySQL 8.0 and MariaDB 10.11.
 - HTTPS certificate (AutoSSL/Let's Encrypt), SMTP account, cron.
@@ -75,6 +76,20 @@ Never run `migrate:fresh`, `migrate:reset` or `db:wipe` against real data. Take 
 
 To roll back without real data, run `php artisan migrate:rollback --step=4`. With real billing data, restore the pre-deployment backup instead: invoices and payments are financial records.
 
+### Upgrading a Phase 04 installation to Phase 05
+1. Back up the database **and** `storage/app/private` (restaurant images live there from now on).
+2. Check that PHP's GD has WebP, JPEG and PNG support and that `upload_max_filesize` / `post_max_size` are at least
+   5 MB (or `MEDIA_MAX_UPLOAD_KB`).
+3. Deploy the code, then `php artisan migrate --force`: 4 additive migrations create 7 tables (`media_assets`,
+   `restaurant_profiles`, `restaurant_branding`, `restaurant_social_links`, `branch_hours`, `branch_hour_exceptions`,
+   `restaurant_tables`). No existing table changes and no seeding or backfill is needed: existing restaurants get
+   their profile (named after the restaurant) and default branding the first time they are used.
+4. `php artisan optimize`.
+5. Make sure `storage/app/private` is writable by PHP and **not** web-accessible (it is outside `public/`).
+
+To roll back without real data, run `php artisan migrate:rollback --step=4` and delete `storage/app/private/tenants/*/media`.
+With real data, restore the pre-deployment backups instead.
+
 ## Cron (cPanel → Cron Jobs, every minute)
 ```
 * * * * * cd /home/USER/mezaplus && php artisan schedule:run >> /dev/null 2>&1
@@ -91,7 +106,7 @@ invitation / "added to restaurant" emails (invitation payloads are encrypted in 
 subscription reminder/restriction emails.
 
 ## Rollback
-Code: redeploy the previous release. Schema: Phase 01–04 migrations can be rolled back with
+Code: redeploy the previous release. Schema: Phase 01–05 migrations can be rolled back with
 `php artisan migrate:rollback --step=N` **only on an environment without real data**; on production restore
 from the pre-deployment backup instead.
 

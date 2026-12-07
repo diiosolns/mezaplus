@@ -1,10 +1,16 @@
 <?php
 
 use App\Http\Controllers\Tenant\BranchController;
+use App\Http\Controllers\Tenant\BranchHoursController;
+use App\Http\Controllers\Tenant\BrandingController;
 use App\Http\Controllers\Tenant\DashboardController;
 use App\Http\Controllers\Tenant\EmployeeController;
+use App\Http\Controllers\Tenant\MediaController;
+use App\Http\Controllers\Tenant\RestaurantSettingsController;
 use App\Http\Controllers\Tenant\RoleController;
+use App\Http\Controllers\Tenant\SetupController;
 use App\Http\Controllers\Tenant\SubscriptionController;
+use App\Http\Controllers\Tenant\TableController;
 use Illuminate\Support\Facades\Route;
 
 /*
@@ -43,6 +49,10 @@ Route::middleware('tenant.active')->group(function (): void {
     Route::patch('/employees/{membership}/status', [EmployeeController::class, 'updateStatus'])->middleware('tenant.permission:employees.deactivate')->name('employees.status');
     Route::get('/branches', [BranchController::class, 'index'])->middleware('tenant.permission:branches.view')->name('branches.index');
     Route::patch('/branches/{branch}/status', [BranchController::class, 'updateStatus'])->middleware(['tenant.permission:branches.update', 'tenant.branch'])->name('branches.status');
+
+    // Restaurant images (ADR-0015): private files, served only to members of this
+    // restaurant; another restaurant's image is not found (404).
+    Route::get('/media/{media}', [MediaController::class, 'show'])->name('media.show');
 });
 
 Route::middleware(['tenant.active', 'subscription.active'])->group(function (): void {
@@ -62,7 +72,30 @@ Route::middleware(['tenant.active', 'subscription.active'])->group(function (): 
     Route::put('/roles/{role}', [RoleController::class, 'update'])->middleware('tenant.permission:roles.manage')->name('roles.update');
     Route::delete('/roles/{role}', [RoleController::class, 'destroy'])->middleware('tenant.permission:roles.manage')->name('roles.destroy');
 
-    // Branches (basic; Phase 05 adds hours, tables and profile)
+    // Restaurant configuration (SRS §03, ADR-0015)
+    Route::get('/setup', [SetupController::class, 'show'])->middleware('tenant.permission:dashboard.view')->name('setup');
+    Route::get('/settings', [RestaurantSettingsController::class, 'edit'])->middleware('tenant.permission:settings.manage')->name('settings.edit');
+    Route::put('/settings/profile', [RestaurantSettingsController::class, 'updateProfile'])->middleware('tenant.permission:settings.manage')->name('settings.profile');
+    Route::put('/settings/social', [RestaurantSettingsController::class, 'updateSocial'])->middleware('tenant.permission:settings.manage')->name('settings.social');
+    Route::get('/branding', [BrandingController::class, 'edit'])->middleware('tenant.permission:branding.manage')->name('branding.edit');
+    Route::post('/branding/{purpose}', [BrandingController::class, 'storeImage'])->middleware(['tenant.permission:branding.manage', 'throttle:uploads'])->whereIn('purpose', ['logo', 'cover'])->name('branding.image.store');
+    Route::delete('/branding/{purpose}', [BrandingController::class, 'destroyImage'])->middleware('tenant.permission:branding.manage')->whereIn('purpose', ['logo', 'cover'])->name('branding.image.destroy');
+
+    // Branches; hours and tables are branch-scoped (tenant.branch) and nested bindings are
+    // scoped to the branch, so another branch's table or exception is not found.
+    Route::get('/branches/{branch}/hours', [BranchHoursController::class, 'edit'])->middleware(['tenant.permission:branches.update', 'tenant.branch'])->name('branches.hours.edit');
+    Route::put('/branches/{branch}/hours', [BranchHoursController::class, 'update'])->middleware(['tenant.permission:branches.update', 'tenant.branch'])->name('branches.hours.update');
+    Route::post('/branches/{branch}/hour-exceptions', [BranchHoursController::class, 'storeException'])->middleware(['tenant.permission:branches.update', 'tenant.branch'])->name('branches.hours.exceptions.store');
+    Route::delete('/branches/{branch}/hour-exceptions/{hourException}', [BranchHoursController::class, 'destroyException'])->middleware(['tenant.permission:branches.update', 'tenant.branch'])->scopeBindings()->name('branches.hours.exceptions.destroy');
+
+    Route::get('/branches/{branch}/tables', [TableController::class, 'index'])->middleware(['tenant.permission:branches.view', 'tenant.branch'])->name('branches.tables.index');
+    Route::post('/branches/{branch}/tables', [TableController::class, 'store'])->middleware(['tenant.permission:branches.update', 'tenant.branch'])->name('branches.tables.store');
+    Route::post('/branches/{branch}/tables/range', [TableController::class, 'storeRange'])->middleware(['tenant.permission:branches.update', 'tenant.branch'])->name('branches.tables.range');
+    Route::get('/branches/{branch}/tables/{table}/edit', [TableController::class, 'edit'])->middleware(['tenant.permission:branches.update', 'tenant.branch'])->scopeBindings()->name('branches.tables.edit');
+    Route::put('/branches/{branch}/tables/{table}', [TableController::class, 'update'])->middleware(['tenant.permission:branches.update', 'tenant.branch'])->scopeBindings()->name('branches.tables.update');
+    Route::patch('/branches/{branch}/tables/{table}/status', [TableController::class, 'updateStatus'])->middleware(['tenant.permission:branches.update', 'tenant.branch'])->scopeBindings()->name('branches.tables.status');
+    Route::delete('/branches/{branch}/tables/{table}', [TableController::class, 'destroy'])->middleware(['tenant.permission:branches.update', 'tenant.branch'])->scopeBindings()->name('branches.tables.destroy');
+
     Route::get('/branches/create', [BranchController::class, 'create'])->middleware('tenant.permission:branches.create')->name('branches.create');
     Route::post('/branches', [BranchController::class, 'store'])->middleware('tenant.permission:branches.create')->name('branches.store');
     Route::get('/branches/{branch}/edit', [BranchController::class, 'edit'])->middleware(['tenant.permission:branches.update', 'tenant.branch'])->name('branches.edit');

@@ -33,6 +33,10 @@ Migrations are additive; never `migrate:fresh`/`reset` on real data.
 | 21 | `2026_12_08_100200_create_tenant_subscriptions_table` | `tenant_subscriptions` |
 | 22 | `2026_12_08_100300_create_invoices_tables` | `invoices`, `invoice_items` |
 | 23 | `2026_12_08_100400_create_payments_table` | `payments` |
+| 24 | `2026_12_09_100100_create_media_assets_table` | `media_assets` |
+| 25 | `2026_12_09_100200_create_restaurant_profile_tables` | `restaurant_profiles`, `restaurant_branding`, `restaurant_social_links` |
+| 26 | `2026_12_09_100300_create_branch_hours_tables` | `branch_hours`, `branch_hour_exceptions` |
+| 27 | `2026_12_09_100400_create_restaurant_tables_table` | `restaurant_tables` |
 
 Migration 1 replaces the Laravel skeleton's users migration before any deployment (no data existed).
 
@@ -319,11 +323,87 @@ Indexes `payments_tenant_invoice_ix`, `payments_status_created_ix`.
 - `billing.payment_instructions`.
 
 
+## Phase 05 tables (restaurant profile, branding, hours, tables — ADR-0015)
+
+All are tenant-owned (T): `tenant_id` FK to `tenants` (restrict) and the `BelongsToTenant` scope. References between
+tenant-owned rows use composite keys `(tenant_id, id)`, so a row can never point at another restaurant's row.
+Phase 05 changes no existing table; `branches` already had `address`, `latitude`, `longitude` and `phone`.
+
+### media_assets (SRS §07.3 / §12 uploads) — T
+| Column | Type | Notes |
+|---|---|---|
+| id, tenant_id | | FK `media_assets_tenant_fk`; unique `media_assets_tenant_id_uq (tenant_id, id)` |
+| public_id | CHAR(26) | ULID, unique `media_assets_public_id_uq`; used in URLs (addition) |
+| purpose | VARCHAR(20) | `logo` or `cover` (addition); index `media_assets_tenant_purpose_ix (tenant_id, purpose, created_at)` |
+| disk | VARCHAR(20) | private disk (`MEDIA_DISK`) |
+| path | VARCHAR(191) | `tenants/{tenant public_id}/media/{ulid}.webp`, unique `media_assets_path_uq` |
+| mime_type | VARCHAR(50) | always `image/webp` (re-encoded) |
+| size | INT UNSIGNED | bytes stored |
+| width, height | SMALLINT UNSIGNED | stored dimensions (addition) |
+| checksum | CHAR(64) | SHA-256 of the stored file (addition) |
+| alt_text | VARCHAR(255) NULL | description for screen readers |
+| uploaded_by | FK users NULL | `nullOnDelete` |
+| timestamps | | |
+
+### restaurant_profiles (SRS §07.3) — T, one per restaurant
+| Column | Type | Notes |
+|---|---|---|
+| id, tenant_id | | unique `restaurant_profiles_tenant_uq` |
+| display_name | VARCHAR(150) | name shown to customers; starts as the restaurant name |
+| description | TEXT NULL | up to 1,000 characters (validated) |
+| logo_media_id, cover_media_id | BIGINT NULL | composite FKs `restaurant_profiles_logo_fk` / `_cover_fk` `(tenant_id, x)` → `media_assets (tenant_id, id)`, restrict. **Replace** the SRS `logo_path` / `cover_path` (ADR-0015) |
+| phone | VARCHAR(20) NULL | |
+| email | VARCHAR(191) NULL | stored lower-case |
+| website | VARCHAR(255) NULL | https only (validated) |
+| timestamps | | |
+
+Created at registration; restaurants registered before Phase 05 get one on first use (no backfill needed).
+
+### restaurant_branding (SRS §07.3) — T, one per restaurant
+`id`, `tenant_id` unique `restaurant_branding_tenant_uq`, `primary_color` CHAR(7) default `#206bc4`,
+`secondary_color` CHAR(7) NULL, `theme` VARCHAR(10) default `auto` (`auto/light/dark`), `layout` VARCHAR(10)
+default `list` (`list/grid/compact`), `font` VARCHAR(20) default `system` (`system/serif/rounded/condensed`),
+timestamps. Values are allowlisted in the service (`#rrggbb` colours, enums); `secondary_color`, `layout` and `font`
+need `branding.advanced`.
+
+### restaurant_social_links (SRS §07.3) — T
+`id`, `tenant_id`, `platform` VARCHAR(20) (`facebook/instagram/tiktok/x/youtube/whatsapp`), `url` VARCHAR(255)
+(https on the platform's own host), `sort_order` TINYINT, timestamps; unique `restaurant_social_links_platform_uq
+(tenant_id, platform)`.
+
+### branch_hours (SRS §07.3) — T
+| Column | Type | Notes |
+|---|---|---|
+| id, tenant_id, branch_id | | composite FK `branch_hours_branch_fk (tenant_id, branch_id)` → `branches`, **cascade** |
+| day_of_week | TINYINT | ISO 1 = Monday … 7 = Sunday; index `branch_hours_branch_day_ix` |
+| opens_at, closes_at | TIME NULL | local time in `tenants.timezone`; `closes_at <= opens_at` runs past midnight |
+| is_closed | BOOLEAN | a closed day is one row with `is_closed = 1` |
+| timestamps | | |
+
+Up to 3 periods per day, no overlaps (including spill into the next day); enforced by `BranchHoursService`.
+
+### branch_hour_exceptions (SRS §07.3) — T
+`id`, `tenant_id`, `branch_id` (composite FK `branch_hour_exceptions_branch_fk`, cascade), `public_id` CHAR(26)
+unique, `date` DATE, `opens_at`/`closes_at` TIME NULL, `is_closed` BOOLEAN, `note` VARCHAR(120) NULL, timestamps;
+unique `branch_hour_exceptions_branch_date_uq (branch_id, date)`, index `(tenant_id, branch_id, date)`. An exception
+replaces that date's regular hours, including the previous day's overnight spill into it.
+
+### restaurant_tables (SRS §07.3) — T
+| Column | Type | Notes |
+|---|---|---|
+| id, tenant_id, branch_id | | composite FK `restaurant_tables_branch_fk` → `branches`, **restrict** (a branch with tables cannot be deleted) |
+| public_id | CHAR(26) | unique `restaurant_tables_public_id_uq` |
+| table_number | VARCHAR(20) | unique `restaurant_tables_number_uq (tenant_id, branch_id, table_number)`; case-insensitive through the `utf8mb4_unicode_ci` collation |
+| name | VARCHAR(60) NULL | e.g. "Garden terrace" |
+| capacity | TINYINT UNSIGNED NULL | 1–100 (validated) |
+| status | VARCHAR(20) default `active` | `active/inactive`; index `restaurant_tables_branch_status_ix` |
+| timestamps | | unique `restaurant_tables_tenant_id_uq (tenant_id, id)` for Phase 07 QR codes |
+
 ## Coordination with later phases (additive only)
 | Phase | Adds | References |
 |---|---|---|
-| 05 | `restaurant_profiles`, `restaurant_branding`, `branch_hours`, `branch_hour_exceptions`, `restaurant_tables`, `restaurant_social_links`, `media_assets` | `branches (tenant_id, id)` |
-| 06 | `menu_translations`, `menu_branches`, `menu_schedules`, categories, items, variants, modifiers… | `menus (tenant_id, id)` |
+| 06 | menu item images may reuse `media_assets` (new `purpose` values); `menu_translations`, `menu_branches`, `menu_schedules`, categories, items, variants, modifiers… | `menus (tenant_id, id)` |
+| 07 | `qr_codes` per restaurant table | `restaurant_tables (tenant_id, id)` |
 
 ## Pending (later phases)
 

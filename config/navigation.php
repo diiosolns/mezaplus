@@ -27,7 +27,10 @@ return [
         ['label' => 'Dashboard', 'route' => 'tenant.dashboard', 'icon' => 'ti-layout-dashboard', 'ability' => 'dashboard.view'],
         ['label' => 'Employees', 'route' => 'tenant.employees.index', 'icon' => 'ti-users', 'ability' => 'employees.view', 'active' => 'tenant.employees.*'],
         ['label' => 'Roles', 'route' => 'tenant.roles.index', 'icon' => 'ti-shield-check', 'ability' => 'roles.view', 'active' => 'tenant.roles.*'],
+        ['label' => 'Restaurant setup', 'route' => 'tenant.setup', 'icon' => 'ti-list-check', 'ability' => 'settings.manage', 'active' => 'tenant.setup'],
         ['label' => 'Branches', 'route' => 'tenant.branches.index', 'icon' => 'ti-map-pin', 'ability' => 'branches.view', 'active' => 'tenant.branches.*'],
+        ['label' => 'Branding', 'route' => 'tenant.branding.edit', 'icon' => 'ti-palette', 'ability' => 'branding.manage', 'active' => 'tenant.branding.*'],
+        ['label' => 'Settings', 'route' => 'tenant.settings.edit', 'icon' => 'ti-settings', 'ability' => 'settings.manage', 'active' => 'tenant.settings.*'],
         ['label' => 'Subscription', 'route' => 'tenant.subscription.show', 'icon' => 'ti-receipt', 'ability' => 'subscription.view', 'active' => 'tenant.subscription.*'],
     ],
 ];

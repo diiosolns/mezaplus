@@ -37,6 +37,8 @@ MAIL_MAILER=smtp           # with MAIL_HOST/PORT/USERNAME/PASSWORD/FROM_ADDRESS
 | `MEZAPLUS_CONTACT_EMAIL` | `support@mezaplus.nizybit.pw` | Seed value for the public support email |
 | `MEZAPLUS_PASSWORD_CHECK_COMPROMISED` | `false` | Check new passwords against Have I Been Pwned (needs outbound HTTPS) |
 | `MEZAPLUS_HSTS` | `false` | Send `Strict-Transport-Security` on HTTPS responses |
+| `MEDIA_DISK` | `local` | Private disk for restaurant images (`storage/app/private`). Never a public disk; files are served only through the authorised media route (ADR-0015) |
+| `MEDIA_MAX_UPLOAD_KB` | `5120` | Largest image upload in kilobytes (5 MB). PHP's `upload_max_filesize` and `post_max_size` must be at least this |
 | `RESTAURANT_DEFAULT_CURRENCY` | `TZS` | Default currency for new restaurants (`config/restaurant.php`) |
 | `RESTAURANT_DEFAULT_TIMEZONE` | `Africa/Dar_es_Salaam` | Default restaurant time zone |
 | `RESTAURANT_DEFAULT_LOCALE` | `en` | Default restaurant language |
@@ -57,6 +59,9 @@ Plans, prices and plan features are runtime data, edited at **/platform/plans** 
 - `config/tenancy.php`: slug length/pattern and the reserved slug list, business types, default plan intent (`trial`).
 - `config/app.php` `timezone` = `UTC` (do not change).
 - `config/database.php` mysql/mariadb: `engine=InnoDB`, `timezone=+00:00`, `utf8mb4_unicode_ci`.
+- `config/media.php`: accepted types (JPEG, PNG, WebP by content; no SVG/GIF), 6000 px / 24 MP input limits,
+  WebP quality 82, logo (min 128×128, stored within 512×512) and cover (min 800×300, stored within 1920×1080) sizes.
+- `throttle:uploads`: 20 image uploads a minute per user (`AppServiceProvider`).
 - `config/marketing.php`: SRS §11.3 plans, shown on `/pricing` only before the billing catalogue is seeded.
 - `config/features.php`: the SRS §11.3 feature catalogue (codes are fixed) and the proposed plans seeded once.
 - `config/billing.php`: the `BILLING_*` values above, the reminder days (`[7, 3, 1]`) and the restricted-state policy

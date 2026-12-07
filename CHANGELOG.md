@@ -2,7 +2,36 @@
 
 All notable changes are recorded here. Versions follow the phase delivery plan (SRS §15).
 
-## [Unreleased] — Phase 04: Subscription plans, billing and features
+## [Unreleased] — Phase 05: Restaurant profiles, branding, branches and tables
+
+### Added
+- Restaurant profile (ADR-0015): customer-facing name, description, phone, email, https website and the restaurant
+  timezone under **Settings**; social links for Facebook, Instagram, TikTok, X, YouTube and WhatsApp (https on the
+  network's own hosts only).
+- Branding: logo and cover uploads; main colour and theme on every plan; accent colour, menu layout (list, photo
+  grid, compact) and font (system stacks) with the `branding.advanced` plan feature; Livewire `BrandingEditor` with a
+  live preview and automatic readable text colour; cached `PublicBranding` DTO for the Phase 07 public menu.
+- Safe image uploads (`MediaService`, `config/media.php`): JPEG/PNG/WebP by content up to 5 MB, pixel limits,
+  re-encoded to WebP without metadata, private tenant-separated storage, member-only serving
+  (`/app/{tenant}/media/{id}`), `throttle:uploads`.
+- Branch opening hours: up to 3 periods a day, overnight periods, 24-hour days, date exceptions, all in the
+  restaurant timezone, with an "open now" indicator.
+- Restaurant tables per branch: single and range creation, edit, activate/deactivate, delete; numbers unique per
+  branch regardless of case, including under concurrent requests.
+- Branch location (latitude/longitude) with an "Open in maps" link.
+- **Restaurant setup** page and dashboard checklist driven by `PublishReadinessService` (blocking and recommended
+  items; later phases add their own).
+- Tables `media_assets`, `restaurant_profiles`, `restaurant_branding`, `restaurant_social_links`, `branch_hours`,
+  `branch_hour_exceptions`, `restaurant_tables` (4 additive migrations); `MEDIA_DISK`, `MEDIA_MAX_UPLOAD_KB` in
+  `.env.example`; Swahili translations for every new screen.
+
+### Changed
+- Registration also creates the restaurant profile and default branding (same transaction as the branch and draft
+  menu); older restaurants get them on first use.
+- A branch that has tables cannot be deleted.
+- Navigation adds Restaurant setup, Branding and Settings for members with `settings.manage` / `branding.manage`.
+
+## Phase 04: Subscription plans, billing and features — merged 2026-12-07 (`acf2219`)
 
 ### Added
 - Plans and features (ADR-0014): tables `subscription_plans`, `subscription_plan_prices`, `features`, `plan_features`; 13 features
