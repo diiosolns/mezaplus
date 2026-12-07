@@ -49,7 +49,10 @@ class QrCodeManagementTest extends TestCase
         $this->assertSame('table', $table->type->value);
         $this->assertSame($live['table']->id, $table->table_id);
         $this->assertSame('Main Branch · Table T1', $table->name);
-        $this->assertSame(['foreground' => '#1a3d2e', 'logo' => true, 'label' => 'Window seat', 'caption' => true], $table->design_settings);
+        // MySQL 8 normalises JSON key order (MariaDB keeps it); compare by key, values strictly.
+        $design = $table->design_settings;
+        ksort($design);
+        $this->assertSame(['caption' => true, 'foreground' => '#1a3d2e', 'label' => 'Window seat', 'logo' => true], $design);
         $this->assertNull($restaurant->branch_id);
         foreach ($codes as $code) {
             $this->assertMatchesRegularExpression('/^[0-9A-Za-z]{20}$/', $code->public_token);
