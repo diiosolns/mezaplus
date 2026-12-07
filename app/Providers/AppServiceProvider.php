@@ -3,10 +3,21 @@
 namespace App\Providers;
 
 use App\Enums\Access\PermissionScope;
+use App\Http\Middleware\EnsureBranchAccess;
+use App\Http\Middleware\EnsurePermission;
 use App\Http\Middleware\EnsureTenantActive;
 use App\Http\Middleware\EnsureTenantMembership;
 use App\Http\Middleware\ResolveTenant;
+use App\Models\Access\Role;
+use App\Models\Tenancy\Branch;
+use App\Models\Tenancy\EmployeeInvitation;
+use App\Models\Tenancy\TenantMembership;
 use App\Models\User;
+use App\Policies\BranchPolicy;
+use App\Policies\EmployeeInvitationPolicy;
+use App\Policies\RolePolicy;
+use App\Policies\TenantMembershipPolicy;
+use App\Policies\UserPolicy;
 use App\Services\Access\PlatformAccessService;
 use App\Services\Access\TenantAccessService;
 use App\Support\Access\PermissionCatalog;
@@ -22,6 +33,7 @@ use Illuminate\Queue\Events\JobProcessing;
 use Illuminate\Support\Facades\Event;
 use Illuminate\Support\Facades\Gate;
 use Illuminate\Support\Facades\RateLimiter;
+use Illuminate\Support\Facades\Route;
 use Illuminate\Support\Facades\View;
 use Illuminate\Support\ServiceProvider;
 use Illuminate\Validation\Rules\Password;
@@ -67,6 +79,8 @@ class AppServiceProvider extends ServiceProvider
         RateLimiter::for('auth', fn (Request $request) => Limit::perMinute(10)->by((string) $request->ip()));
         RateLimiter::for('password-reset', fn (Request $request) => Limit::perMinute(5)->by((string) $request->ip()));
         RateLimiter::for('registration', fn (Request $request) => Limit::perHour(10)->by((string) $request->ip()));
+        RateLimiter::for('invitations', fn (Request $request) => Limit::perHour(30)->by($request->user()?->id ?: (string) $request->ip()));
+        RateLimiter::for('invitation-accept', fn (Request $request) => Limit::perMinute(10)->by((string) $request->ip()));
         RateLimiter::for('preferences', fn (Request $request) => Limit::perMinute(30)->by($request->user()?->id ?: (string) $request->ip()));
     }
 
@@ -78,6 +92,12 @@ class AppServiceProvider extends ServiceProvider
      */
     private function configureGates(): void
     {
+        Gate::policy(TenantMembership::class, TenantMembershipPolicy::class);
+        Gate::policy(Role::class, RolePolicy::class);
+        Gate::policy(Branch::class, BranchPolicy::class);
+        Gate::policy(EmployeeInvitation::class, EmployeeInvitationPolicy::class);
+        Gate::policy(User::class, UserPolicy::class);
+
         Gate::before(function (User $user, string $ability): ?bool {
             return match (PermissionCatalog::scopeOf($ability)) {
                 PermissionScope::Platform => $this->app->make(PlatformAccessService::class)->can($user, $ability),
@@ -101,11 +121,20 @@ class AppServiceProvider extends ServiceProvider
         Event::listen(JobProcessed::class, $clear);
         Event::listen(JobExceptionOccurred::class, $clear);
 
+        // {role} in workspace routes: a shared system role or this tenant's own custom role,
+        // never another tenant's (roles are not covered by the tenant global scope).
+        Route::bind('role', fn (string $value) => Role::query()
+            ->forTenant((int) $this->app->make(TenantContext::class)->tenantOrFail('role binding')->id)
+            ->where('public_id', $value)
+            ->firstOrFail());
+
         // Livewire update requests re-run the original route's tenant middleware.
         Livewire::addPersistentMiddleware([
             ResolveTenant::class,
             EnsureTenantMembership::class,
             EnsureTenantActive::class,
+            EnsurePermission::class,
+            EnsureBranchAccess::class,
         ]);
     }
 }

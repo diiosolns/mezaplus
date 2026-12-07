@@ -45,4 +45,15 @@ return [
     // Session key remembering the restaurant a member last opened (convenience only;
     // the URL is always the source of truth for tenant context).
     'session_key' => 'tenancy.current_tenant',
+
+    /*
+    | Employee invitations (ADR-0013): single-use tokens, stored hashed, valid for
+    | `ttl_days`; re-sending issues a new token at most `max_sends` times in total and
+    | not more often than every `resend_cooldown_seconds`.
+    */
+    'invitations' => [
+        'ttl_days' => (int) env('TENANCY_INVITATION_TTL_DAYS', 7),
+        'max_sends' => 5,
+        'resend_cooldown_seconds' => 60,
+    ],
 ];

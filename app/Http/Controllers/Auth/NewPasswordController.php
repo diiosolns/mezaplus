@@ -39,7 +39,13 @@ class NewPasswordController extends Controller
                 $user->forceFill([
                     'password' => $password,
                     'remember_token' => Str::random(60),
-                ])->save();
+                ]);
+                // The reset link was delivered to this address, which proves control of it
+                // (accounts created for owners/employees set their first password this way).
+                if (! $user->hasVerifiedEmail()) {
+                    $user->forceFill(['email_verified_at' => now()]);
+                }
+                $user->save();
 
                 event(new PasswordReset($user));
             },

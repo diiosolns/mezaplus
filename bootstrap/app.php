@@ -1,5 +1,7 @@
 <?php
 
+use App\Http\Middleware\EnsureBranchAccess;
+use App\Http\Middleware\EnsurePermission;
 use App\Http\Middleware\EnsurePlatformUser;
 use App\Http\Middleware\EnsureTenantActive;
 use App\Http\Middleware\EnsureTenantMembership;
@@ -44,11 +46,15 @@ return Application::configure(basePath: dirname(__DIR__))
             'tenant.resolve' => ResolveTenant::class,
             'tenant.membership' => EnsureTenantMembership::class,
             'tenant.active' => EnsureTenantActive::class,
+            'tenant.permission' => EnsurePermission::class,
+            'tenant.branch' => EnsureBranchAccess::class,
         ]);
 
         // Tenant context must exist before route model binding so child models resolve
         // inside the tenant's scope.
         $middleware->prependToPriorityList(SubstituteBindings::class, ResolveTenant::class);
+        // Branch checks need the route's branch already resolved (inside the tenant scope).
+        $middleware->appendToPriorityList(SubstituteBindings::class, EnsureBranchAccess::class);
 
         $middleware->redirectGuestsTo(fn () => route('login'));
         $middleware->redirectUsersTo(fn () => route('account.dashboard'));
