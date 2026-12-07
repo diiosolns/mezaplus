@@ -7,6 +7,7 @@ use App\DTOs\Tenancy\TenantRegistrationResult;
 use App\Enums\Tenancy\RegistrationSource;
 use App\Enums\Tenancy\TenantStatus;
 use App\Models\Access\Role;
+use App\Models\Tenancy\Branch;
 use App\Models\Tenancy\Tenant;
 use App\Models\Tenancy\TenantMembership;
 use App\Models\User;
@@ -91,5 +92,28 @@ abstract class TestCase extends BaseTestCase
 
             return $membership;
         });
+    }
+
+    /** Adds an active, non-primary branch. */
+    protected function addBranch(Tenant $tenant, string $name = 'Second Branch'): Branch
+    {
+        return $this->inTenant($tenant, fn () => Branch::factory()->create(['name' => $name, 'slug' => Str::slug($name).'-'.strtolower(Str::random(4))]));
+    }
+
+    /** Limits a membership to the given branches (branch_scope = selected). */
+    protected function limitToBranches(TenantMembership $membership, array $branches): TenantMembership
+    {
+        return $this->inTenant($membership->tenant, function () use ($membership, $branches): TenantMembership {
+            $membership->forceFill(['branch_scope' => 'selected'])->save();
+            $membership->branches()->sync(collect($branches)->mapWithKeys(fn (Branch $b) => [$b->id => ['tenant_id' => $membership->tenant_id]])->all());
+
+            return $membership->refresh();
+        });
+    }
+
+    /** Workspace URL helper. */
+    protected function tenantUrl(Tenant $tenant, string $path = ''): string
+    {
+        return '/app/'.$tenant->slug.($path !== '' ? '/'.ltrim($path, '/') : '');
     }
 }
