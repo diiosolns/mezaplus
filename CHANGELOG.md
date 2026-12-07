@@ -2,7 +2,36 @@
 
 All notable changes are recorded here. Versions follow the phase delivery plan (SRS §15).
 
-## [Unreleased] — Phase 05: Restaurant profiles, branding, branches and tables
+## [Unreleased] — Phase 06: Digital menu management
+
+### Added
+- Menus (ADR-0016): draft → published → archived, unpublish and restore, delete rules (never the last menu),
+  translations (EN/SW), branch assignment, weekly schedules in the restaurant timezone (up to 3 windows a day,
+  overnight windows), publish validation with blocking errors and translation warnings, staff-only preview.
+- Categories and subcategories (two levels, same menu, no cycles) with ordering by drag-and-drop or arrows, an image,
+  translations and an on/off switch.
+- Restaurant-wide item library: translations, base price, sizes with their own prices, up to 4 photos, featured
+  flag, preparation time, status (active/hidden/archived), duplicate, placement in several categories and menus.
+- Modifier groups and options (extra prices; min/max shown as information only), dietary tags (5 defaults per
+  restaurant plus custom tags) and the 14 major allergens (seeded, EN/SW).
+- Branch prices and availability for items and sizes, a sold-out switch and the **Availability** screen; staff
+  limited to some branches manage only those branches.
+- `MenuService`, `MenuAvailabilityService`, `MenuPricingService` and companions; after-commit events
+  `MenuPublished`, `MenuUpdated`, `MenuItemUpdated`; menu cache per restaurant, branch and locale that expires at
+  schedule boundaries.
+- Plan limit `menu_items.limit` (non-archived items) enforced under the restaurant row lock; "Menu has items" added
+  to restaurant setup; Livewire `MenuBuilder`, `MenuItemForm`, `CategorySorter`, `AvailabilityManager`.
+- 5 additive migrations (19 new tables, `menus.archived_at`), `config/menu.php`, media purposes `menu_item` and
+  `category`, `MenuReferenceSeeder` (part of `ProductionSeeder`), Swahili translations for every new screen.
+
+### Changed
+- Registration also creates the default dietary tags.
+- Navigation adds Menus, Menu items and Availability for members with `menus.view`.
+
+### Not included
+- Ordering, cart and checkout (out of scope); public menu pages, public image route and QR codes (Phase 07).
+
+## Phase 05: Restaurant profiles, branding, branches and tables — merged 2026-12-07 (`28d12e2`)
 
 ### Added
 - Restaurant profile (ADR-0015): customer-facing name, description, phone, email, https website and the restaurant

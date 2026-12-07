@@ -1,4 +1,4 @@
-# Administrator guide (Phases 01–05)
+# Administrator guide (Phases 01–06)
 
 ## Create the first platform administrator
 1. On the server: `php artisan mezaplus:create-platform-admin` — enter name, email and a password (≥10 characters
@@ -146,7 +146,7 @@ only the owner can change it.
 
 ## Set up your restaurant (for restaurant owners and managers)
 Open your workspace → **Restaurant setup**. It lists what customers will need before your menu can be published
-(Phase 06 and 07 add the menu and QR codes). Items marked as required must be done; the others are recommended.
+(Phase 07 adds QR codes). Items marked as required must be done; the others are recommended.
 Owners and managers see Restaurant setup, Settings and Branding. Other staff do not.
 
 - **Settings → Restaurant profile:** the name customers see, a short description (up to 1,000 characters), phone,
@@ -176,6 +176,35 @@ Owners and managers see Restaurant setup, Settings and Branding. Other staff do 
   unique in the branch (`t1` and `T1` count as the same). Set a table **Inactive** to stop using it without losing
   it; delete it if it was a mistake. A branch that still has tables cannot be deleted. Staff limited to some branches
   only see and manage those branches' hours and tables. Tables do not count against your plan.
+
+## Build your menu (for restaurant owners and managers)
+Open **Menus**. Your restaurant starts with one draft menu called *Main menu*. Customers cannot see any menu yet: the
+public menu and QR codes arrive in Phase 07. Until then **Preview** shows staff what customers will see.
+
+- **Menu items** is your item library. Add each dish or drink once (name, price in TZS such as `15,000`, optional
+  description up to 1,000 characters, preparation time, photos, sizes, add-ons, dietary tags and allergens) and place
+  it in as many categories and menus as you like; a change shows everywhere. Up to 4 photos (JPEG, PNG or WebP, at
+  least 400 × 300); the first or the starred one is the main photo. **Sizes** (for example Small/Large) each have
+  their own price, and the item then shows "from" the lowest price. **Hidden** takes an item off the menu for a
+  while; **Archive** retires it and frees a place in your plan's item limit. **Duplicate** copies an item as a hidden
+  draft.
+- **Swahili/English:** type the name in your restaurant's language; the other language is optional (customers see
+  your text if it is missing).
+- **Menus → Open:** add categories and subcategories (two levels), drag them or use the arrows to reorder, give a
+  category an image, switch it off to hide it with its items. Add items to a category from the library and reorder
+  them. **Branches** limits a menu to some branches (none ticked = every branch). **Schedule** limits it to times of
+  day, in the restaurant timezone (for example a breakfast menu 06:00–11:00; 22:00–02:00 runs past midnight).
+- **Add-ons** (modifier groups) such as "Extra toppings" list options with an extra price. Minimum and maximum
+  choices are shown to customers as information; there is no ordering.
+- **Dietary tags:** vegetarian, vegan, halal, gluten-free and spicy are built in; you can add your own. Allergens are
+  the 14 major allergens.
+- **Publish:** MezaPlus checks the menu first: your restaurant setup items marked as required, at least one category
+  with an active item, and an active subscription. It warns about missing translations without blocking. A published
+  menu changes as soon as you save; **Unpublish** returns it to draft, **Archive** retires it, **Restore** brings it
+  back as a draft. Only drafts and archived menus can be deleted, never your last menu; items are kept.
+- **Availability:** set a different price at a branch, or mark an item or a size **sold out** there. Staff limited
+  to some branches can change only their branches' prices and availability; everything else needs a manager with
+  all branches.
 
 ## Language and theme
 Visitors switch language (EN/SW) and theme (light/dark/system) from the top bar; signed-in users' choices are saved

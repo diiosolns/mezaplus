@@ -4,13 +4,14 @@ Multi-tenant restaurant SaaS for **digital menus, permanent QR codes, promotiona
 built for restaurants in Tanzania (English/Swahili, TZS, Africa/Dar_es_Salaam). A mobile app may follow later;
 this repository is the web application.
 
-> Status: **Phase 05 — Restaurant profiles, branding, branches and tables** (ready for review; Phases 01–04
-> merged). See [docs/PROJECT_STATUS.md](docs/PROJECT_STATUS.md).
+> Status: **Phase 06 — Digital menu management** (ready for review; Phases 01–05 merged).
+> See [docs/PROJECT_STATUS.md](docs/PROJECT_STATUS.md).
 > Restaurants register on a plan with a 14-day trial; owners run a workspace at `/app/{slug}` (staff, roles,
-> branches with opening hours and tables, restaurant profile, branding with logo and cover, subscription and
-> invoices). The platform manages plans, subscriptions, invoices and manually confirmed payments; plan limits are
-> enforced. There is **no payment gateway** (no live charges). Menus, QR, offers and loyalty arrive in Phases 06–12
-> and are **not implemented yet**.
+> branches with opening hours and tables, restaurant profile, branding, **menus with categories, an item library,
+> sizes, modifiers, dietary tags, allergens, photos, branch prices, schedules and a draft → published → archived
+> lifecycle with a staff-only preview**, subscription and invoices). The platform manages plans, subscriptions,
+> invoices and manually confirmed payments; plan limits are enforced. There is **no payment gateway** and **no
+> ordering**. The public menu, QR codes, offers and loyalty arrive in Phases 07–12 and are **not implemented yet**.
 
 ## Stack
 
