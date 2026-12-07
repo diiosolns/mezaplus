@@ -133,6 +133,27 @@ Still to come: `EnsureSubscriptionActive`, `EnsureFeatureEnabled` (Phase 04), `R
   `mezaplus:billing:backfill` (gives existing restaurants a trial).
 - No payment gateway yet: Snippe is the proposed gateway, sandbox first, and live charges need separate approval.
 
+## Restaurant setup: profile, branding, hours, tables (Phase 05, ADR-0015)
+
+- `RestaurantProfileService` owns the one `restaurant_profiles` row (created at registration, or lazily for older
+  restaurants), contacts, social links (`SocialPlatform::allows()`: https on the network's own host), the timezone
+  (on `tenants`) and the logo/cover (stored through `MediaService`, the old asset deleted after the swap).
+- `MediaService` is the only way files enter the system: size → real type (`finfo`) → `getimagesize` agreement →
+  side/pixel limits → GD decode → EXIF orientation → fit to the purpose box → **WebP re-encode** (drops metadata and
+  appended payloads) → private disk `tenants/{public_id}/media/{ulid}.webp` → DB row in a transaction (file removed if
+  it fails). Files are served only by `MediaController` to members (nosniff, sandbox CSP, ETag).
+- `BrandingService` validates allowlisted values (`#rrggbb`, `BrandTheme`, `BrandLayout`, `BrandFont` system stacks)
+  and gates advanced fields on `branding.advanced`. `publicBranding()` returns a cached `PublicBranding` DTO
+  (`TenantCache` key `branding:public:v1:{advanced|basic}`, cleared after commit) with the contrast text colour and CSS
+  variables; after a downgrade, saved advanced values are kept and the DTO uses defaults. The Livewire
+  `BrandingEditor` previews with `build($draft)` and saves through the service.
+- `BranchHoursService`: up to 3 periods a day in the restaurant's local time; `closes <= opens` runs past midnight;
+  overlap checks across the whole week (circular, so Sunday night spills into Monday); a date exception replaces the
+  day and the previous night's spill. `isOpenAt()` / `periodsOn()` give answers in the tenant timezone for Phase 07.
+- `TableService`: numbers unique per branch (case-insensitive collation), pre-checked for a friendly message, the
+  unique index decides races (`UniqueConstraintViolationException` → `DuplicateTableNumber`); ranges of up to 100.
+- `PublishReadinessService` (scoped) lists blocking and recommended items; later phases add items with `extend()`.
+
 ## Front end
 
 - `resources/js/app.js` imports Tabler's bundled Bootstrap JS and registers the Alpine `themeSwitcher` component on
@@ -152,6 +173,9 @@ Still to come: `EnsureSubscriptionActive`, `EnsureFeatureEnabled` (Phase 04), `R
   any `__('…')` string lacks a Swahili translation.
 
 ## Caching
+
+`BrandingService::publicBranding()` caches the public branding per tenant and advanced flag; every profile, social,
+image and branding change clears it after commit.
 
 `PlatformSettingsService` caches the platform settings map under `platform:settings:v1` and invalidates **after
 commit**. Every tenant cache key includes the tenant id (`TenantCache`, `tenant:{id}:…`); permission codes are memoised

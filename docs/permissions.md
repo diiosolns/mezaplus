@@ -109,6 +109,22 @@ never be put in a custom role.
 | `/platform/subscriptions*`, `/platform/invoices*`, `/platform/payments*` | `platform.billing.view` / `platform.billing.manage` |
 | `/platform/settings/billing` | `platform.settings.manage` |
 
+## Enforced in Phase 05
+No new permission codes (ADR-0015); existing codes now guard real screens.
+
+| Where | Check |
+|---|---|
+| `/settings*` (profile, contacts, timezone, social links), `/setup` link in navigation | `settings.manage` (owner, manager) |
+| `/branding*` (logo, cover, colours, theme, layout, font) and every `BrandingEditor` action | `branding.manage` (owner, manager); the Livewire component re-checks the permission and the tenant on every request |
+| secondary colour, layout, font | plan feature `branding.advanced` (`BrandingService::advancedEnabled()`); refused in the service otherwise |
+| `/branches/{branch}/hours*` | `branches.update` + `tenant.branch` (branch-scoped members only for their branches) |
+| `/branches/{branch}/tables` (list) | `branches.view` + `tenant.branch` |
+| table create, range, edit, status, delete | `branches.update` + `tenant.branch` |
+| `/media/{media}` | membership of the restaurant (bound inside the tenant; another restaurant's image → 404) |
+| `/setup` | `dashboard.view` |
+
+Tables have no plan limit. Branch creation keeps its `branches.limit` reservation.
+
 ## Conventions for later phases
 - Check on **every** controller action, Livewire action and API endpoint, not only in navigation.
 - Use `tenant.permission:<code>` on routes and `tenant.branch` on routes with a branch parameter; pass the branch to

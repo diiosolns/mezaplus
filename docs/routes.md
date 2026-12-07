@@ -133,7 +133,30 @@ inside the tenant, so another restaurant's ids give 404). Since Phase 04 every r
 | GET/PUT | `/branches/{branch}/edit`, `/branches/{branch}` | `tenant.branches.edit`, `.update` | `branches.update`, `tenant.branch` |
 | PATCH | `/branches/{branch}/status` ✱ | `tenant.branches.status` | `branches.update`, `tenant.branch` |
 | POST | `/branches/{branch}/primary` | `tenant.branches.primary` | `branches.update`, `tenant.branch`; all-branch members only |
-| DELETE | `/branches/{branch}` | `tenant.branches.destroy` | `branches.delete`, `tenant.branch`; non-primary, no staff assigned |
+| DELETE | `/branches/{branch}` | `tenant.branches.destroy` | `branches.delete`, `tenant.branch`; non-primary, no staff assigned, no tables |
+
+Phase 05 routes (ADR-0015). `{hourException}` and `{table}` are ULID `public_id`s bound through the branch
+(`scopeBindings()`), so a table of another branch or restaurant gives 404. `{media}` is the asset's `public_id`.
+
+| Method | URI (after `/app/{tenant}`) | Name | Route middleware |
+|---|---|---|---|
+| GET | `/media/{media}` ✱ | `tenant.media.show` | any member of the restaurant; private WebP with `nosniff`, `sandbox` CSP, ETag |
+| GET | `/setup` | `tenant.setup` | `dashboard.view`; readiness checklist |
+| GET | `/settings` | `tenant.settings.edit` | `settings.manage` |
+| PUT | `/settings/profile` | `tenant.settings.profile` | `settings.manage`; `display_name`, `description`, `phone`, `email`, `website`, `timezone` |
+| PUT | `/settings/social` | `tenant.settings.social` | `settings.manage`; `social[platform] = https URL` |
+| GET | `/branding` | `tenant.branding.edit` | `branding.manage` (Livewire `tenant.branding-editor`) |
+| POST | `/branding/{purpose}` | `tenant.branding.image.store` | `branding.manage`, `throttle:uploads` (20/min/user); `purpose` = `logo` or `cover`; `image`, `alt_text` |
+| DELETE | `/branding/{purpose}` | `tenant.branding.image.destroy` | `branding.manage` |
+| GET/PUT | `/branches/{branch}/hours` | `tenant.branches.hours.edit`, `.update` | `branches.update`, `tenant.branch`; `open[day]`, `days[day][][opens,closes]` |
+| POST | `/branches/{branch}/hour-exceptions` | `tenant.branches.hours.exceptions.store` | `branches.update`, `tenant.branch`; `date`, `closed`, `opens`, `closes`, `note` |
+| DELETE | `/branches/{branch}/hour-exceptions/{hourException}` | `tenant.branches.hours.exceptions.destroy` | `branches.update`, `tenant.branch` |
+| GET | `/branches/{branch}/tables` | `tenant.branches.tables.index` | `branches.view`, `tenant.branch` |
+| POST | `/branches/{branch}/tables` | `tenant.branches.tables.store` | `branches.update`, `tenant.branch`; `table_number`, `name`, `capacity` |
+| POST | `/branches/{branch}/tables/range` | `tenant.branches.tables.range` | `branches.update`, `tenant.branch`; `prefix`, `from`, `to` (≤ 100 tables), `capacity` |
+| GET/PUT | `/branches/{branch}/tables/{table}/edit`, `/branches/{branch}/tables/{table}` | `tenant.branches.tables.edit`, `.update` | `branches.update`, `tenant.branch` |
+| PATCH | `/branches/{branch}/tables/{table}/status` | `tenant.branches.tables.status` | `branches.update`, `tenant.branch`; `active` / `inactive` |
+| DELETE | `/branches/{branch}/tables/{table}` | `tenant.branches.tables.destroy` | `branches.update`, `tenant.branch` |
 
 Reactivating an employee or branch, inviting and adding are quota-checked (`FeatureAccessService::reserve()`), so they
 are refused while restricted or over the plan limit, with an explanatory message. Feature-gated module routes added later
@@ -149,4 +172,4 @@ status. Further §09.2 routes arrive with their modules (Phases 03–11).
 
 ## Not yet registered (by design)
 `/q/{token}`, `/r/{tenant}/…` (SRS §09.3, Phase 07) return 404 — draft menus and pending restaurants are never
-public. Tests assert no `customer.*` route exists yet and that every `tenant.*` route carries the tenant middleware.
+public. There is no public route for logos and covers yet; Phase 07 adds one (ADR-0015). Tests assert no `customer.*` route exists yet and that every `tenant.*` route carries the tenant middleware.

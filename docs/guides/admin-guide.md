@@ -1,4 +1,4 @@
-# Administrator guide (Phases 01–04)
+# Administrator guide (Phases 01–05)
 
 ## Create the first platform administrator
 1. On the server: `php artisan mezaplus:create-platform-admin` — enter name, email and a password (≥10 characters
@@ -143,6 +143,39 @@ only the owner can change it.
   the workspace is restricted. **Keep my subscription** undoes it before then.
 - Reminders are emailed 7, 3 and 1 day before the period ends. If access is restricted, a banner explains why and
   everything else is kept; pay the open invoice to continue.
+
+## Set up your restaurant (for restaurant owners and managers)
+Open your workspace → **Restaurant setup**. It lists what customers will need before your menu can be published
+(Phase 06 and 07 add the menu and QR codes). Items marked as required must be done; the others are recommended.
+Owners and managers see Restaurant setup, Settings and Branding. Other staff do not.
+
+- **Settings → Restaurant profile:** the name customers see, a short description (up to 1,000 characters), phone,
+  email, website (must start with `https://`) and the **timezone**. Opening hours are read in this timezone, so set it
+  first if your restaurant is not in East Africa.
+- **Settings → Social links:** paste the full `https://` link of your page on Facebook, Instagram, TikTok, X,
+  YouTube or WhatsApp (`https://wa.me/255…`). Links to other websites are refused. Leave a box empty to remove it.
+- **Branding → Logo and cover image:** JPEG, PNG or WebP up to 5 MB. Logo at least 128 × 128 pixels (square works
+  best); cover at least 800 × 300 (wide). SVG and GIF are not accepted. MezaPlus shrinks large pictures and removes
+  hidden photo information (such as GPS location) before saving. Add a short description for blind customers.
+  Uploading a new image replaces the old one; **Remove image** deletes it.
+- **Branding → Colours and style:** choose the main colour and theme (automatic, light or dark); the preview on the
+  right updates as you go and text colour is picked automatically for readability. On plans with **advanced
+  branding** (Business and Premium) you can also choose an accent colour, the menu layout (list, photo grid or
+  compact) and a font. Nothing changes for customers until you press **Save branding**; **Undo changes** goes back to
+  the saved version. If you move to a plan without advanced branding, your choices are kept and come back if you
+  upgrade again; meanwhile customers see the standard layout and font.
+- **Branches → Edit:** address, branch phone and, optionally, the map location (latitude and longitude, both or
+  neither, e.g. `-6.8160837` and `39.2803583`; copy them from any map app). An **Open in maps** link checks them.
+- **Branches → Hours:** switch each day on or off and give up to three opening periods a day (for example 07:00–15:00
+  and 17:30–22:30). A closing time earlier than the opening time means the branch closes after midnight (18:00–02:00).
+  Periods may not overlap, including with the night before. Equal opening and closing times mean open 24 hours.
+  **Special hours** override one date: closed all day (a holiday) or different times; they also cancel the previous
+  night's late opening into that day. The box at the top shows whether the branch is open right now.
+- **Branches → Tables:** add a table with its number (up to 20 characters, such as `12`, `T4` or `Patio-3`), an
+  optional name and seats, or **Add several tables** at once (for example prefix `T`, 1 to 20). Numbers must be
+  unique in the branch (`t1` and `T1` count as the same). Set a table **Inactive** to stop using it without losing
+  it; delete it if it was a mistake. A branch that still has tables cannot be deleted. Staff limited to some branches
+  only see and manage those branches' hours and tables. Tables do not count against your plan.
 
 ## Language and theme
 Visitors switch language (EN/SW) and theme (light/dark/system) from the top bar; signed-in users' choices are saved
