@@ -1,8 +1,10 @@
 <?php
 
 use App\Http\Middleware\EnsureBranchAccess;
+use App\Http\Middleware\EnsureFeatureEnabled;
 use App\Http\Middleware\EnsurePermission;
 use App\Http\Middleware\EnsurePlatformUser;
+use App\Http\Middleware\EnsureSubscriptionActive;
 use App\Http\Middleware\EnsureTenantActive;
 use App\Http\Middleware\EnsureTenantMembership;
 use App\Http\Middleware\EnsureUserIsActive;
@@ -48,6 +50,8 @@ return Application::configure(basePath: dirname(__DIR__))
             'tenant.active' => EnsureTenantActive::class,
             'tenant.permission' => EnsurePermission::class,
             'tenant.branch' => EnsureBranchAccess::class,
+            'subscription.active' => EnsureSubscriptionActive::class,
+            'feature' => EnsureFeatureEnabled::class,
         ]);
 
         // Tenant context must exist before route model binding so child models resolve
