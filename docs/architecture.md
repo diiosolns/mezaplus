@@ -177,6 +177,28 @@ Still to come: `EnsureSubscriptionActive`, `EnsureFeatureEnabled` (Phase 04), `R
   Reordering uses Alpine native drag-and-drop plus up/down buttons. The preview (`tenant.menus.preview`) is for
   members only and renders drafts.
 
+## QR codes and customer portal (Phase 07, ADR-0017)
+
+- Models in `app/Models/Qr`: `QrCode` (permanent `public_token`, hidden from serialisation; `public_id` for staff
+  URLs), `QrScanEvent`, `VisitorSession`, `EngagementEvent`, all `BelongsToTenant`. Enums in `app/Enums/Qr`.
+- Services (`app/Services/Qr`): `QRCodeService` (generate, bulk table codes, update name/design, deactivate,
+  activate, `resolve(token)` across restaurants; reserves `qr_codes.limit` under the tenant row lock; destination
+  checks backed by composite keys and a CHECK constraint), `QrDesign` (validated design settings), `QrMatrixEncoder`
+  (chillerlan/php-qrcode, ECC Q or H with logo space), `QRCodeExportService` (PNG with GD, SVG, PDF through
+  `Support\Pdf\PdfDocument`), `PublicPortal` (restaurant by slug, branch, language, plan visibility) and
+  `ScanTrackingService` (visitor HMAC, scans, visits, views; never throws).
+- Scan flow (`Customer\QrScanController`, SRS §04): token → code → restaurant (sets `TenantContext` with source
+  `qr_token`) → checks (identical 404 / 503) → record scan → branch → `MenuAvailabilityService::resolve()` → redirect
+  to the only menu or the menu list. The redirect is built from route names, never from stored URLs.
+- Portal (`Customer\PortalController`): renders `MenuAvailabilityService::publicMenu()` output (cached per restaurant,
+  branch and locale since Phase 06) with `layouts/portal.blade.php`; no session, CSRF or Livewire (`portal` middleware
+  group); search and category chips in `resources/js/portal.js`. Services are resolved per request, not in the
+  constructor, because the router keeps controller instances and they depend on the request-scoped `TenantContext`.
+- Events: `QRCodeScanned` (after commit) → `RecordScanEngagement` writes the `qr_scan` engagement event.
+  `CleanupExpiredVisitorSessionsJob` runs daily.
+- Staff UI: `Tenant\Qr\QrCodeController` (index, downloads, branch sheet, status, bulk tables) and Livewire
+  `QRCodeGenerator`; `QrCodePolicy` adds branch scope to the `qr_codes.*` permissions.
+
 ## Front end
 
 - `resources/js/app.js` imports Tabler's bundled Bootstrap JS and registers the Alpine `themeSwitcher` component on
@@ -196,6 +218,9 @@ Still to come: `EnsureSubscriptionActive`, `EnsureFeatureEnabled` (Phase 04), `R
   any `__('…')` string lacks a Swahili translation.
 
 ## Caching
+
+Public portal pages are sent with `Cache-Control: private, no-cache` and `Vary: Cookie` (no shared caching of
+tenant pages); `/q/{token}` responses with `no-store`; public images with `public, max-age=604800`.
 
 `BrandingService::publicBranding()` caches the public branding per tenant and advanced flag; every profile, social,
 image and branding change clears it after commit.

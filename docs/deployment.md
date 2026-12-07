@@ -103,12 +103,30 @@ To roll back without real data, run `php artisan migrate:rollback --step=5` (dro
 `menus.archived_at`) and delete the menu photos from `storage/app/private/tenants/*/media`. With real data, restore the
 pre-deployment backups instead.
 
+### Upgrading a Phase 06 installation to Phase 07
+1. Back up the database.
+2. **Set `APP_URL` to the final public `https://` domain** (then `php artisan config:cache`). Every QR code prints this
+   address; codes printed with another host keep pointing there for ever.
+3. Deploy the code (`composer install --no-dev` adds `chillerlan/php-qrcode` and `chillerlan/php-settings-container`),
+   then `php artisan migrate --force`: 3 additive migrations create `qr_codes`, `visitor_sessions`, `qr_scan_events`
+   and `engagement_events` and add a unique index `(tenant_id, branch_id, id)` to `restaurant_tables`. No existing data
+   changes; no seeding needed.
+4. `php artisan optimize`. Make sure the cron entries below run: `CleanupExpiredVisitorSessionsJob` is scheduled daily
+   at 03:10 and is a queued job.
+5. PHP GD (with PNG) is required for PNG exports and was already required for images. Nothing else is needed on the
+   server; `pdftoppm` and `rsvg-convert` are only used by the tests.
+6. Check: scan a printed test code with a phone; it opens the published menu over https.
+
+To roll back without real data, run `php artisan migrate:rollback --step=3` (drops the four tables and the index).
+With real data, restore the pre-deployment backup instead; printed codes stop working until Phase 07 is back.
+
 ## Cron (cPanel → Cron Jobs, every minute)
 ```
 * * * * * cd /home/USER/mezaplus && php artisan schedule:run >> /dev/null 2>&1
 ```
 The scheduler runs the billing jobs (`routes/console.php`): `ProcessSubscriptionsJob` hourly and
-`SendSubscriptionRemindersJob` daily at 08:00. Both are queued jobs, so the queue must also be processed. Without
+`SendSubscriptionRemindersJob` daily at 08:00, and since Phase 07 `CleanupExpiredVisitorSessionsJob` daily at 03:10.
+All are queued jobs, so the queue must also be processed. Without
 persistent workers, add a second cron entry:
 ```
 * * * * * cd /home/USER/mezaplus && php artisan queue:work database --stop-when-empty --max-time=50 --timeout=40 --tries=3 >> /dev/null 2>&1
@@ -119,7 +137,7 @@ invitation / "added to restaurant" emails (invitation payloads are encrypted in 
 subscription reminder/restriction emails.
 
 ## Rollback
-Code: redeploy the previous release. Schema: Phase 01–06 migrations can be rolled back with
+Code: redeploy the previous release. Schema: Phase 01–07 migrations can be rolled back with
 `php artisan migrate:rollback --step=N` **only on an environment without real data**; on production restore
 from the pre-deployment backup instead.
 

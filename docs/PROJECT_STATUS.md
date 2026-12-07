@@ -7,15 +7,15 @@
 | 03 | Access: employees, roles, branches | `phase/03-access` | **Merged** — PR [#3](https://github.com/diiosolns/mezaplus/pull/3), merge `20de7dc` |
 | 04 | Billing: plans, subscriptions, invoices, limits | `phase/04-billing` | **Merged** — PR [#4](https://github.com/diiosolns/mezaplus/pull/4), merge `acf2219` |
 | 05 | Restaurant profiles, branding, branches and tables | `phase/05-restaurant-setup` | **Merged** — PR [#5](https://github.com/diiosolns/mezaplus/pull/5), merge `28d12e2` |
-| 06 | Digital menu management | `phase/06-digital-menu` | **Ready for review** (not pushed, not merged) |
-| 07 | QR and customer portal | — | Not started (prerequisites: docs/phases/06/handover.md) |
-| 08 | Campaigns and coupons | — | Not started |
+| 06 | Digital menu management | `phase/06-digital-menu` | **Merged** — PR [#6](https://github.com/diiosolns/mezaplus/pull/6), merge `a70327d` |
+| 07 | Dynamic QR codes and mobile customer portal | `phase/07-qr-portal` | **Ready for review** (not pushed, not merged) |
+| 08 | Campaigns and coupons | — | Not started (prerequisites: docs/phases/07/handover.md) |
 | 09 | Customers and verification | — | Not started |
 | 10 | Loyalty | — | Not started |
 | 11 | Analytics, exports, feedback | — | Not started |
 | 12 | QA, security, deployment, pilot | — | Not started |
 
-Baseline for Phase 06: `main` @ `28d12e2`.
+Baseline for Phase 07: `main` @ `a70327d`.
 
 Merge metadata (PR URL, merge SHA) is recorded after the owner approves and the merge is verified on `origin/main`.
 
@@ -39,11 +39,20 @@ Merge metadata (PR URL, merge SHA) is recorded after the owner approves and the 
   restaurant timezone, draft/published/archived without versioning, all-branch scope for shared menu changes,
   `menu_items.limit` on non-archived items, 4 photos per item, global allergens and per-restaurant dietary tags, no
   ordering).
-- Housekeeping: delete the merged remote branches `phase/01-foundation`, `phase/02-tenancy`, `phase/03-access`, `phase/04-billing` and `phase/05-restaurant-setup` in
+- Recorded for Phase 07 (approved 2026-12-07): ADR-0017 — the 22 QR and portal decisions (chillerlan/php-qrcode,
+  own PDF writer with decode tests, permanent 20-character random tokens, restaurant/branch/table types only,
+  deactivate instead of delete with the `qr_codes.limit` on active codes, destination checks in service and database,
+  identical 404 for unknown or inactive codes and 503 when restricted, slug and public-id addresses, a session-less
+  portal, an HMAC visitor cookie without IP or user agent and no cookie under DNT/GPC, scan vs visit, rate limits,
+  PNG/SVG/PDF exports with logo and bilingual caption, public image thumbnails, `/q` not indexed, 90-day visitor
+  retention, no Livewire on the portal, offers in Phase 08, `table_id` on scans, no staff check-in).
+- Housekeeping: delete the merged remote branches `phase/01-foundation`, `phase/02-tenancy`, `phase/03-access`, `phase/04-billing`, `phase/05-restaurant-setup` and `phase/06-digital-menu` in
   the GitHub UI (the session's GitHub proxy refuses branch deletion).
 - Open: final pricing (the seeded TZS 20,000 / 50,000 / 100,000 monthly prices are SRS proposals, not validated).
 - Open: VAT/TRA — `BILLING_TAX_RATE` is 0; registration status, rate and invoice wording need the owner's
   confirmation.
 - Open: payment gateway — Snippe proposed; integrate against its sandbox first; any live charge needs separate
   approval. Until then payments are recorded manually.
+- Open: data protection — a compliance check against the Tanzania Personal Data Protection Act 2022 (visitor
+  cookie, privacy note, retention) before launch (ADR-0017 §18).
 - Open: production hosting — confirm PHP 8.3+/MySQL 8 or MariaDB 10.6+ on the cPanel account.

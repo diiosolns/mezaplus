@@ -89,6 +89,8 @@ jobs:
           php-version: ${{ matrix.php }}
           extensions: dom, curl, libxml, mbstring, zip, pdo, pdo_mysql, intl, bcmath, gd
           coverage: none
+      - name: Install QR decode-test tools (pdftoppm, rsvg-convert)
+        run: sudo apt-get update -q && sudo apt-get install -y -q --no-install-recommends poppler-utils librsvg2-bin
       - run: composer install --prefer-dist --no-interaction --no-progress
       - run: cp .env.example .env && php artisan key:generate
       - name: Fresh install (migrate + seed twice) on the CI database

@@ -1,7 +1,7 @@
 # Routes
 
 Generated from `php artisan route:list --except-vendor` (Phase 02). Files: `routes/web.php`, `routes/auth.php`,
-`routes/platform.php`, `routes/tenant.php`, `routes/customer.php` (empty), `routes/console.php`.
+`routes/platform.php`, `routes/tenant.php`, `routes/customer.php`, `routes/console.php`.
 Registration and middleware groups: `bootstrap/app.php`.
 
 ## Marketing (public, `web`)
@@ -193,7 +193,21 @@ for every change except branch availability.
 | POST | `/dietary-tags` | `tenant.dietary-tags.store` | `menus.update`; `tag_name`, `tag_translations[locale]` |
 | DELETE | `/dietary-tags/{tag}` | `tenant.dietary-tags.destroy` | `menus.update`; custom tags only |
 
-Reactivating an employee or branch, inviting, adding, and creating, duplicating or restoring a menu item are quota-checked (`FeatureAccessService::reserve()`), so they
+Phase 07 routes (ADR-0017), all with `subscription.active`. `{qr}` is the code's ULID `public_id` (never the token),
+bound inside the tenant. `QrCodePolicy` adds branch scope: restaurant-wide codes need all-branch scope; staff limited
+to some branches see and manage only those branches' codes.
+
+| Method | URI (after `/app/{tenant}`) | Name | Route middleware / policy |
+|---|---|---|---|
+| GET | `/qr-codes` | `tenant.qr-codes.index` | `qr_codes.view`; `?search=`, `?branch=`, `?status=`; scans in total and in 30 days |
+| GET | `/qr-codes/create` | `tenant.qr-codes.create` | `qr_codes.create`; Livewire `tenant.qr.qr-code-generator` |
+| POST | `/qr-codes/tables` | `tenant.qr-codes.tables` | `qr_codes.create`; `branch`; a code for every active table without one (all or nothing, quota-checked) |
+| GET | `/qr-codes/{qr}/edit` | `tenant.qr-codes.edit` | `qr_codes.update`; name and design only |
+| GET | `/qr-codes/{qr}/download` | `tenant.qr-codes.download` | `qr_codes.download`, `throttle:downloads` (30/min); `format` = `png` (`size` 512/1024/2048), `svg`, `pdf` (`paper` a6/a5) |
+| PATCH | `/qr-codes/{qr}/status` | `tenant.qr-codes.status` | `qr_codes.deactivate`; `active` 0/1 (reactivation is quota-checked) |
+| GET | `/branches/{branch}/qr-sheet` | `tenant.qr-codes.sheet` | `qr_codes.download`, `tenant.branch`, `throttle:downloads`; A4 PDF, 6 active table codes per page |
+
+Reactivating an employee or branch, inviting, adding, creating or reactivating a QR code, and creating, duplicating or restoring a menu item are quota-checked (`FeatureAccessService::reserve()`), so they
 are refused while restricted or over the plan limit, with an explanatory message. Feature-gated module routes added later
 use `feature:<code>` (403 when the plan lacks it).
 
@@ -205,7 +219,20 @@ status. Further §09.2 routes arrive with their modules (Phases 03–11).
 | any | Livewire endpoints (`/livewire-*/update`, assets) | registered by Livewire |
 | GET | `{fallback}` | 404 through the web stack (localized, themed error page) |
 
-## Not yet registered (by design)
-`/q/{token}`, `/r/{tenant}/…` (SRS §09.3, Phase 07) return 404 — draft menus and pending restaurants are never
-public. There is no public route for logos, covers, menu photos or published menus yet; Phase 07 adds them on top of
-`MenuAvailabilityService` (ADR-0015, ADR-0016). Tests assert no `customer.*` route exists yet and that every `tenant.*` route carries the tenant middleware.
+## Customer portal (SRS §09.3, `routes/customer.php`, middleware group `portal`)
+Anonymous and GET-only. The `portal` group has only queued cookies and route bindings: **no session, no CSRF token,
+no Livewire** (ADR-0017 §10). `{restaurant}` is the slug (`[a-z0-9-]{1,50}`); `{menu}`, `{item}`, `{media}` are ULID
+`public_id`s looked up inside that restaurant. `?branch={slug}` picks the branch, `?lang=en|sw` the language (kept in
+the `mezaplus_lang` cookie).
+
+| Method | URI | Name | Middleware | Notes |
+|---|---|---|---|---|
+| GET | `/q/{token}` | `customer.qr` | `throttle:qr-scan` (60/min) | Resolves the code, records the scan, redirects (302) to the only available menu or the menu list; `noindex`, `no-store`. Unknown, malformed, inactive or not-active restaurant → identical 404; restricted subscription → 503 |
+| GET | `/r/{restaurant}` | `customer.restaurant` | `throttle:portal` (120/min) | Restaurant page: branches, today's hours, available menus |
+| GET | `/r/{restaurant}/menu` | `customer.menus` | `throttle:portal` | Menus available now; one menu → redirect to it |
+| GET | `/r/{restaurant}/menu/{menu}` | `customer.menu` | `throttle:portal` | Published menu for the branch and language; otherwise 404 |
+| GET | `/r/{restaurant}/items/{item}` | `customer.item` | `throttle:portal` | Only items visible in an available menu |
+| GET | `/r/{restaurant}/media/{media}/{variant?}` | `customer.media` | `throttle:portal` | Logo, cover, active item photos, active category images; `variant` = `thumb` (480 px WebP) |
+
+Not yet registered: `/r/{tenant}/offers…` (Phase 08). Tests assert the customer routes are exactly this GET-only,
+throttled set without the `web` group, and that every `tenant.*` route carries the tenant middleware.

@@ -6,7 +6,7 @@ All values come from `.env` (template: `.env.example`) through `config/*.php`. N
 ```
 APP_ENV=production
 APP_DEBUG=false
-APP_URL=https://your-domain
+APP_URL=https://your-domain   # printed in every QR code: set the final https domain before printing
 APP_LOCALE=en
 APP_FALLBACK_LOCALE=en
 DB_CONNECTION=mysql        # MySQL 8.0+/MariaDB 10.6+
@@ -66,7 +66,15 @@ Plans, prices and plan features are runtime data, edited at **/platform/plans** 
   item, 20 options per modifier group, description ≤ 1,000 characters, preparation time ≤ 240 minutes, maximum price
   100,000,000.00, public menu cache ≤ 86,400 s (it also expires at the next schedule boundary), the default dietary
   tags and the 14 allergens (code → English name; Swahili names in `lang/sw.json`).
-- `throttle:uploads`: 20 image uploads a minute per user (`AppServiceProvider`).
+- `config/qr.php` (Phase 07, ADR-0017): visitor cookie `mezaplus_visitor` (90 days), a visit after 30 idle minutes,
+  rate limits per IP (scan 60/min, public pages 120/min), public thumbnail width 480 px, public image cache 7 days,
+  language cookie `mezaplus_lang`. QR design limits are code constants: quiet zone 4 modules, logo ≤ 22% of the
+  width (error correction H), colour contrast ≥ 4.5:1, label ≤ 40 characters, PNG 512/1024/2048 px, PDF A6/A5 and
+  an A4 sheet of 6.
+- `APP_URL` is the address printed in QR codes (`/q/{token}`). Changing it later does not change printed codes;
+  codes printed with a temporary host keep pointing there.
+- `throttle:uploads`: 20 image uploads a minute per user; `throttle:downloads`: 30 QR downloads a minute per user
+  (`AppServiceProvider`).
 - `config/marketing.php`: SRS §11.3 plans, shown on `/pricing` only before the billing catalogue is seeded.
 - `config/features.php`: the SRS §11.3 feature catalogue (codes are fixed) and the proposed plans seeded once.
 - `config/billing.php`: the `BILLING_*` values above, the reminder days (`[7, 3, 1]`) and the restricted-state policy

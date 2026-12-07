@@ -142,6 +142,24 @@ is shared by all branches, so members limited to some branches can view menus an
 System roles: Owner and Manager have all `menus.*`; Menu Manager has all `menus.*`; Branch Manager has `menus.view`
 and `menus.update` (usually limited to their branches, so availability only).
 
+## Enforced in Phase 07
+No new permission codes (ADR-0017); the existing `qr_codes.*` codes now guard real screens. `QrCodePolicy` adds the
+branch: a branch or table code belongs to its branch; a restaurant-wide code needs **all-branch scope**.
+
+| Where | Check |
+|---|---|
+| `/qr-codes` (list, filters) | `qr_codes.view`; members limited to some branches see only their branches' codes |
+| create (`QRCodeGenerator`), codes for every table | `qr_codes.create` for that branch (restaurant codes: all-branch scope); the Livewire component re-checks on save |
+| edit name and design | `qr_codes.update` for the code's branch |
+| download PNG/SVG/PDF, branch sheet | `qr_codes.download` for the code's branch (`tenant.branch` on the sheet route) |
+| deactivate and reactivate | `qr_codes.deactivate` for the code's branch |
+| QR codes | plan limit `qr_codes.limit` (active codes; reserved on create, bulk create and reactivate) |
+| another restaurant's code | 404 (bound inside the tenant) |
+| customer portal (`/q`, `/r`) | anonymous; published content only (`MenuAvailabilityService`), active restaurants only |
+
+System roles: Owner and Manager have all `qr_codes.*`; Marketing Manager has all `qr_codes.*`; Branch Manager and
+Read Only have `qr_codes.view`; Waiter, Cashier, Menu Manager and Analyst have none.
+
 ## Conventions for later phases
 - Check on **every** controller action, Livewire action and API endpoint, not only in navigation.
 - Use `tenant.permission:<code>` on routes and `tenant.branch` on routes with a branch parameter; pass the branch to

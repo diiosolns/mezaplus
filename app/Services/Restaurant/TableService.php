@@ -106,6 +106,10 @@ class TableService
     {
         DB::transaction(function () use ($table, $actor): void {
             $locked = RestaurantTable::query()->whereKey($table->id)->lockForUpdate()->firstOrFail();
+            // Printed QR codes point at the table (Phase 07, ADR-0017): deactivate it instead.
+            if (DB::table('qr_codes')->where('table_id', $locked->id)->lockForUpdate()->exists()) {
+                throw new RestaurantRuleViolation(__('This table has QR codes. Set it to inactive instead.'), 'table');
+            }
             $this->audit->record('table.deleted', $locked, ['number' => $locked->table_number], actor: $actor);
             $locked->delete();
         });

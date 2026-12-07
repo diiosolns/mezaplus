@@ -97,7 +97,9 @@ class MediaService
         DB::transaction(function () use ($asset, $actor, $disk, $path): void {
             $this->audit->record('media.deleted', $asset, ['purpose' => $asset->purpose->value], actor: $actor);
             $asset->delete();
-            DB::afterCommit(fn () => Storage::disk($disk)->delete($path));
+            // The public portal may have made a lightweight variant (ADR-0017): remove it too.
+            $variant = preg_replace('/\.webp$/', '-w'.(int) config('qr.thumbnail_width', 480).'.webp', $path) ?? $path;
+            DB::afterCommit(fn () => Storage::disk($disk)->delete(array_unique([$path, $variant])));
         });
     }
 

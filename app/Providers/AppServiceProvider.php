@@ -12,12 +12,14 @@ use App\Http\Middleware\EnsureSubscriptionActive;
 use App\Http\Middleware\EnsureTenantActive;
 use App\Http\Middleware\EnsureTenantMembership;
 use App\Http\Middleware\ResolveTenant;
+use App\Livewire\Tenant\Qr\QRCodeGenerator;
 use App\Models\Access\Role;
 use App\Models\Billing\Invoice;
 use App\Models\Billing\Payment;
 use App\Models\Billing\TenantSubscription;
 use App\Models\Menu\Menu;
 use App\Models\Menu\MenuItem;
+use App\Models\Qr\QrCode;
 use App\Models\Tenancy\Branch;
 use App\Models\Tenancy\EmployeeInvitation;
 use App\Models\Tenancy\TenantMembership;
@@ -26,6 +28,7 @@ use App\Policies\BranchPolicy;
 use App\Policies\EmployeeInvitationPolicy;
 use App\Policies\MenuItemPolicy;
 use App\Policies\MenuPolicy;
+use App\Policies\QrCodePolicy;
 use App\Policies\RolePolicy;
 use App\Policies\TenantMembershipPolicy;
 use App\Policies\UserPolicy;
@@ -109,6 +112,10 @@ class AppServiceProvider extends ServiceProvider
         RateLimiter::for('invitation-accept', fn (Request $request) => Limit::perMinute(10)->by((string) $request->ip()));
         RateLimiter::for('preferences', fn (Request $request) => Limit::perMinute(30)->by($request->user()?->id ?: (string) $request->ip()));
         RateLimiter::for('billing', fn (Request $request) => Limit::perMinute(10)->by($request->user()?->id ?: (string) $request->ip()));
+        // Customer portal (ADR-0017 §13): per IP, the portal has no users or sessions.
+        RateLimiter::for('qr-scan', fn (Request $request) => Limit::perMinute((int) config('qr.rate_limits.scan', 60))->by((string) $request->ip()));
+        RateLimiter::for('portal', fn (Request $request) => Limit::perMinute((int) config('qr.rate_limits.public', 120))->by((string) $request->ip()));
+        RateLimiter::for('downloads', fn (Request $request) => Limit::perMinute(30)->by($request->user()?->id ?: (string) $request->ip()));
         RateLimiter::for('uploads', fn (Request $request) => Limit::perMinute(20)->by($request->user()?->id ?: (string) $request->ip()));
     }
 
@@ -127,6 +134,9 @@ class AppServiceProvider extends ServiceProvider
         Gate::policy(User::class, UserPolicy::class);
         Gate::policy(Menu::class, MenuPolicy::class);
         Gate::policy(MenuItem::class, MenuItemPolicy::class);
+        Gate::policy(QrCode::class, QrCodePolicy::class);
+        // "QRCodeGenerator" would otherwise become <livewire:...q-r-code-generator>.
+        Livewire::component('tenant.qr.qr-code-generator', QRCodeGenerator::class);
 
         Gate::before(function (User $user, string $ability): ?bool {
             return match (PermissionCatalog::scopeOf($ability)) {

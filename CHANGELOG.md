@@ -2,7 +2,42 @@
 
 All notable changes are recorded here. Versions follow the phase delivery plan (SRS §15).
 
-## [Unreleased] — Phase 06: Digital menu management
+## [Unreleased] — Phase 07: Dynamic QR codes and mobile customer portal
+
+### Added
+- QR codes (ADR-0017): restaurant, branch and table codes with a permanent 20-character random token at `/q/{token}`;
+  campaign, loyalty and feedback types shown as "coming later". Destination checks in `QRCodeService` and in the
+  database (composite keys, CHECK constraint). Deactivate and reactivate instead of delete; codes for every table of a
+  branch in one step (all or nothing). Plan limit `qr_codes.limit` on active codes, reserved under the restaurant row
+  lock (also under concurrency). Audit `qr.*`.
+- **QR codes** screen with filters and 30-day scan counts; Livewire `QRCodeGenerator` with a live preview; colour
+  (4.5:1 contrast with white), logo in the middle, printed label and bilingual caption.
+- Exports (`QRCodeExportService`): PNG 512/1024/2048 px, SVG, PDF cards A6/A5 and an A4 sheet of six table codes per
+  page for a branch, with a quiet zone of 4 modules and error correction H under the logo; our own minimal PDF writer.
+- Mobile customer portal (`/r/{slug}`, `/r/{slug}/menu`, `/r/{slug}/menu/{menu}`, `/r/{slug}/items/{item}`): published
+  content only, branch prices and availability, sizes, add-ons, dietary tags and allergens, featured items, search and
+  category chips, English/Swahili, restaurant branding, opening hours today, no account, no session. Unknown or
+  inactive codes get the same "not available" page; a restricted subscription shows "temporarily unavailable".
+- Public images for the portal with a 480 px WebP thumbnail and cache headers.
+- `ScanTrackingService`: scans per code, branch, table and device class; visitor sessions from a random cookie stored
+  only as a per-restaurant HMAC; visits after 30 idle minutes; menu and item views; no IP address, user agent or
+  search words stored; no cookie with Do Not Track or Global Privacy Control; bots ignored; failures never block the
+  customer. `QRCodeScanned` after commit with the `RecordScanEngagement` listener.
+- `CleanupExpiredVisitorSessionsJob` daily at 03:10; rate limits `qr-scan` (60/min), `portal` (120/min), `downloads`
+  (30/min); `config/qr.php`; 3 additive migrations (`qr_codes`, `visitor_sessions`, `qr_scan_events`,
+  `engagement_events`); dependency `chillerlan/php-qrcode` ^6.0 (MIT).
+
+### Changed
+- Branches and tables with QR codes can no longer be deleted (deactivate them instead).
+- Deleting a menu photo also deletes its thumbnail.
+- The workspace navigation wraps onto a second row instead of overflowing on narrow desktop screens.
+- CI installs `poppler-utils` and `librsvg2-bin` to decode-test the exports.
+
+### Not included
+- Offers (`/r/{slug}/offers`) and campaign QR codes (Phase 08); customer identity (Phase 09); loyalty QR codes
+  (Phase 10); feedback QR codes and analytics dashboards (Phase 11).
+
+## Phase 06: Digital menu management — merged 2026-12-07 (`a70327d`)
 
 ### Added
 - Menus (ADR-0016): draft → published → archived, unpublish and restore, delete rules (never the last menu),
