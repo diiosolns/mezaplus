@@ -6,6 +6,12 @@ use App\Http\Controllers\Tenant\BrandingController;
 use App\Http\Controllers\Tenant\DashboardController;
 use App\Http\Controllers\Tenant\EmployeeController;
 use App\Http\Controllers\Tenant\MediaController;
+use App\Http\Controllers\Tenant\Menu\DietaryTagController;
+use App\Http\Controllers\Tenant\Menu\MenuAvailabilityController;
+use App\Http\Controllers\Tenant\Menu\MenuCategoryImageController;
+use App\Http\Controllers\Tenant\Menu\MenuController;
+use App\Http\Controllers\Tenant\Menu\MenuItemController;
+use App\Http\Controllers\Tenant\Menu\ModifierGroupController;
 use App\Http\Controllers\Tenant\RestaurantSettingsController;
 use App\Http\Controllers\Tenant\RoleController;
 use App\Http\Controllers\Tenant\SetupController;
@@ -102,4 +108,42 @@ Route::middleware(['tenant.active', 'subscription.active'])->group(function (): 
     Route::put('/branches/{branch}', [BranchController::class, 'update'])->middleware(['tenant.permission:branches.update', 'tenant.branch'])->name('branches.update');
     Route::post('/branches/{branch}/primary', [BranchController::class, 'makePrimary'])->middleware(['tenant.permission:branches.update', 'tenant.branch'])->name('branches.primary');
     Route::delete('/branches/{branch}', [BranchController::class, 'destroy'])->middleware(['tenant.permission:branches.delete', 'tenant.branch'])->name('branches.destroy');
+
+    // Digital menu (SRS §04, §07.4, ADR-0016). Changing menus, categories, items, modifiers
+    // and tags needs all-branch scope (MenuPolicy); branch prices and availability are
+    // checked per branch. Previews are for staff only; customers come in Phase 07.
+    Route::get('/menus', [MenuController::class, 'index'])->middleware('tenant.permission:menus.view')->name('menus.index');
+    Route::post('/menus', [MenuController::class, 'store'])->middleware('tenant.permission:menus.create')->name('menus.store');
+    Route::get('/menus/{menu}', [MenuController::class, 'show'])->middleware('tenant.permission:menus.view')->name('menus.show');
+    Route::get('/menus/{menu}/preview', [MenuController::class, 'preview'])->middleware('tenant.permission:menus.view')->name('menus.preview');
+    Route::put('/menus/{menu}', [MenuController::class, 'update'])->middleware('tenant.permission:menus.update')->name('menus.update');
+    Route::put('/menus/{menu}/branches', [MenuController::class, 'branches'])->middleware('tenant.permission:menus.update')->name('menus.branches');
+    Route::put('/menus/{menu}/schedule', [MenuController::class, 'schedule'])->middleware('tenant.permission:menus.update')->name('menus.schedule');
+    Route::post('/menus/{menu}/move', [MenuController::class, 'move'])->middleware('tenant.permission:menus.update')->name('menus.move');
+    Route::post('/menus/{menu}/publish', [MenuController::class, 'publish'])->middleware('tenant.permission:menus.publish')->name('menus.publish');
+    Route::post('/menus/{menu}/{action}', [MenuController::class, 'transition'])->middleware('tenant.permission:menus.publish')->whereIn('action', ['unpublish', 'archive', 'restore'])->name('menus.transition');
+    Route::delete('/menus/{menu}', [MenuController::class, 'destroy'])->middleware('tenant.permission:menus.delete')->name('menus.destroy');
+    Route::post('/menus/{menu}/categories/{category}/image', [MenuCategoryImageController::class, 'store'])->middleware(['tenant.permission:menus.update', 'throttle:uploads'])->scopeBindings()->name('menus.categories.image.store');
+    Route::delete('/menus/{menu}/categories/{category}/image', [MenuCategoryImageController::class, 'destroy'])->middleware('tenant.permission:menus.update')->scopeBindings()->name('menus.categories.image.destroy');
+
+    Route::get('/menu-items', [MenuItemController::class, 'index'])->middleware('tenant.permission:menus.view')->name('menu-items.index');
+    Route::get('/menu-items/create', [MenuItemController::class, 'create'])->middleware('tenant.permission:menus.create')->name('menu-items.create');
+    Route::get('/menu-items/{item}/edit', [MenuItemController::class, 'edit'])->middleware('tenant.permission:menus.update')->name('menu-items.edit');
+    Route::patch('/menu-items/{item}/status', [MenuItemController::class, 'status'])->middleware('tenant.permission:menus.update')->name('menu-items.status');
+    Route::post('/menu-items/{item}/duplicate', [MenuItemController::class, 'duplicate'])->middleware('tenant.permission:menus.create')->name('menu-items.duplicate');
+    Route::delete('/menu-items/{item}', [MenuItemController::class, 'destroy'])->middleware('tenant.permission:menus.delete')->name('menu-items.destroy');
+    Route::post('/menu-items/{item}/images', [MenuItemController::class, 'storeImage'])->middleware(['tenant.permission:menus.update', 'throttle:uploads'])->name('menu-items.images.store');
+    Route::post('/menu-items/{item}/images/{image}/primary', [MenuItemController::class, 'primaryImage'])->middleware('tenant.permission:menus.update')->name('menu-items.images.primary');
+    Route::delete('/menu-items/{item}/images/{image}', [MenuItemController::class, 'destroyImage'])->middleware('tenant.permission:menus.update')->name('menu-items.images.destroy');
+
+    Route::get('/menu-availability', [MenuAvailabilityController::class, 'show'])->middleware('tenant.permission:menus.update')->name('menu-availability');
+
+    Route::get('/modifier-groups', [ModifierGroupController::class, 'index'])->middleware('tenant.permission:menus.view')->name('modifier-groups.index');
+    Route::get('/modifier-groups/create', [ModifierGroupController::class, 'create'])->middleware('tenant.permission:menus.update')->name('modifier-groups.create');
+    Route::post('/modifier-groups', [ModifierGroupController::class, 'store'])->middleware('tenant.permission:menus.update')->name('modifier-groups.store');
+    Route::get('/modifier-groups/{group}/edit', [ModifierGroupController::class, 'edit'])->middleware('tenant.permission:menus.update')->name('modifier-groups.edit');
+    Route::put('/modifier-groups/{group}', [ModifierGroupController::class, 'update'])->middleware('tenant.permission:menus.update')->name('modifier-groups.update');
+    Route::delete('/modifier-groups/{group}', [ModifierGroupController::class, 'destroy'])->middleware('tenant.permission:menus.update')->name('modifier-groups.destroy');
+    Route::post('/dietary-tags', [DietaryTagController::class, 'store'])->middleware('tenant.permission:menus.update')->name('dietary-tags.store');
+    Route::delete('/dietary-tags/{tag}', [DietaryTagController::class, 'destroy'])->middleware('tenant.permission:menus.update')->name('dietary-tags.destroy');
 });
