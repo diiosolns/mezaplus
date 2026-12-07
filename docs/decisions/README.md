@@ -14,5 +14,6 @@
 | [0010](ADR-0010-platform-roles.md) | Platform roles replace the email allow-list | Accepted (owner approved) |
 | [0011](ADR-0011-tenancy-model.md) | Tenancy model and tenant context | Accepted |
 | [0012](ADR-0012-onboarding-and-tenant-lifecycle.md) | Onboarding and tenant lifecycle | Accepted (owner approved) |
+| [0013](ADR-0013-access-model-and-invitations.md) | Restaurant access model, invitations and ownership | Accepted (owner approved) |
 
 Format: Context · Decision · Consequences. Deviations from the SRS require owner approval.

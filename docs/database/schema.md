@@ -24,6 +24,11 @@ Migrations are additive; never `migrate:fresh`/`reset` on real data.
 | 12 | `2026_12_06_100700_create_branches_table` | `branches` |
 | 13 | `2026_12_06_100800_create_menus_table` | `menus` |
 | 14 | `2026_12_06_100900_create_activity_logs_table` | `activity_logs` |
+| 15 | `2026_12_07_100100_add_access_columns_to_tenant_memberships_table` | `tenant_memberships` (+ `public_id`, `branch_scope`, `deactivated_at/by`; backfill) |
+| 16 | `2026_12_07_100200_add_public_id_to_roles_table` | `roles` (+ `public_id`; backfill) |
+| 17 | `2026_12_07_100300_create_membership_branches_table` | `membership_branches` |
+| 18 | `2026_12_07_100400_create_employee_profiles_table` | `employee_profiles` |
+| 19 | `2026_12_07_100500_create_employee_invitations_table` | `employee_invitations` |
 
 Migration 1 replaces the Laravel skeleton's users migration before any deployment (no data existed).
 
@@ -174,12 +179,63 @@ timestamps. Unique `menus_tenant_slug_uq (tenant_id, slug)`, `menus_tenant_id_uq
 `ip_address` VARCHAR(45) NULL, `request_id` VARCHAR(64) NULL (additions), `occurred_at` TIMESTAMP.
 Indexes: `activity_logs_tenant_time_ix`, `activity_logs_subject_ix`, `activity_logs_actor_ix`, `activity_logs_action_time_ix`.
 The model refuses updates and deletes; secret-looking metadata keys are stripped.
-Actions so far: `tenant.registered`, `tenant.status_changed`, `platform.role.granted`, `platform.role.revoked`.
+Actions so far: `tenant.registered`, `tenant.status_changed`, `tenant.ownership_transferred`,
+`platform.role.granted`, `platform.role.revoked`, `platform.user.status_changed`, `employee.invited`,
+`employee.invitation_resent`, `employee.invitation_revoked`, `employee.invitation_accepted`, `employee.added`,
+`employee.access_updated`, `employee.details_updated`, `employee.deactivated`, `employee.reactivated`,
+`role.created`, `role.updated`, `role.deleted`, `branch.created`, `branch.updated`, `branch.status_changed`,
+`branch.primary_changed`, `branch.deleted`. Metadata stores ids and codes, never tokens or passwords.
+
+## Phase 03 tables and columns (employees, roles, branch access — ADR-0013)
+All additive. The two `ALTER` migrations add nullable `public_id` columns, backfill a ULID for each existing row,
+then add the unique index. Existing memberships get `branch_scope = all`, so their access does not change.
+
+### tenant_memberships — added columns
+| Column | Type | Notes |
+|---|---|---|
+| public_id | CHAR(26) | unique `tenant_memberships_public_id_uq`; used in `/employees/{membership}` URLs |
+| branch_scope | VARCHAR(20) default `all` | `all` (every branch, including future ones) / `selected` (only `membership_branches`); owners are always `all` |
+| deactivated_at | TIMESTAMP NULL | set with `status = inactive` |
+| deactivated_by | FK users NULL (`tenant_memberships_deactivated_by_fk`, set null) | |
+
+### roles — added column
+`public_id` CHAR(26), unique `roles_public_id_uq`. Custom restaurant roles have `tenant_id` set, `scope = tenant`,
+`is_system = false`, code `custom_<slug>`.
+
+### membership_branches (SRS §07.2) — T
+`id`, `tenant_id` FK (restrict), `membership_id`, `branch_id`, timestamps. Unique `membership_branches_uq
+(membership_id, branch_id)`; indexes `membership_branches_tenant_membership_ix`, `membership_branches_tenant_branch_ix`.
+**Composite FKs:** `membership_branches_membership_fk (tenant_id, membership_id) → tenant_memberships (tenant_id, id)`
+(cascade) and `membership_branches_branch_fk (tenant_id, branch_id) → branches (tenant_id, id)` (restrict, so a branch
+with assigned staff cannot be deleted). A membership can never be linked to another restaurant's branch.
+
+### employee_profiles (SRS §07.2) — T
+`id`, `tenant_id` FK, `membership_id` (unique `employee_profiles_membership_uq`), `employee_number` VARCHAR(30) NULL
+(unique per restaurant: `employee_profiles_tenant_number_uq (tenant_id, employee_number)`), `job_title` VARCHAR(100)
+NULL, `phone` VARCHAR(20) NULL (addition), `employment_status` VARCHAR(20) default `active` (index
+`employee_profiles_tenant_status_ix`), timestamps. Composite FK `employee_profiles_membership_fk` (cascade).
+
+### employee_invitations (SRS §07.2) — T
+| Column | Type | Notes |
+|---|---|---|
+| id, tenant_id | | FK `employee_invitations_tenant_fk` |
+| public_id | CHAR(26) | unique; used by the re-send and revoke actions |
+| email | VARCHAR(191) | lower-cased; index `employee_invitations_email_ix` |
+| phone, name, job_title | NULL | prefill the new employee's profile and registration form |
+| token_hash | CHAR(64) | **SHA-256** of the emailed token, unique `employee_invitations_token_uq`; the plain token is never stored |
+| branch_scope, role_ids (JSON), branch_ids (JSON) | | the access to grant; checked again against the inviter's authority at acceptance |
+| invited_by, accepted_by, revoked_by | FK users NULL (set null) | |
+| expires_at | TIMESTAMP | `now + TENANCY_INVITATION_TTL_DAYS` (replaced on re-send) |
+| last_sent_at, send_count | | re-send cool-down (60 s) and limit (5) |
+| accepted_at, membership_id | NULL | composite FK `employee_invitations_membership_fk (tenant_id, membership_id)` (restrict) |
+| revoked_at | NULL | |
+| pending_email | stored generated: `email` while neither accepted nor revoked, else NULL | unique `employee_invitations_open_uq (tenant_id, pending_email)` allows one open invitation per email |
+| timestamps | | index `employee_invitations_tenant_created_ix` |
+
 
 ## Coordination with later phases (additive only)
 | Phase | Adds | References |
 |---|---|---|
-| 03 | `employee_profiles`, `employee_invitations`, `membership_branches`, tenant custom roles (`roles.tenant_id` set) | composite FKs to `tenant_memberships (tenant_id, id)` and `branches (tenant_id, id)` |
 | 04 | `subscription_plans`, `subscription_plan_prices`, `features`, `plan_features`, `tenant_subscriptions`, invoices, payments | `tenants.id`; reads `onboarding.plan_intent` |
 | 05 | `restaurant_profiles`, `restaurant_branding`, `branch_hours`, `branch_hour_exceptions`, `restaurant_tables`, `restaurant_social_links`, `media_assets` | `branches (tenant_id, id)` |
 | 06 | `menu_translations`, `menu_branches`, `menu_schedules`, categories, items, variants, modifiers… | `menus (tenant_id, id)` |

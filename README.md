@@ -4,9 +4,11 @@ Multi-tenant restaurant SaaS for **digital menus, permanent QR codes, promotiona
 built for restaurants in Tanzania (English/Swahili, TZS, Africa/Dar_es_Salaam). A mobile app may follow later;
 this repository is the web application.
 
-> Status: **Phase 02 — Multi-tenancy and onboarding** (ready for review; Phase 01 merged). See [docs/PROJECT_STATUS.md](docs/PROJECT_STATUS.md).
-> Restaurants can register and be approved, and owners get a workspace at `/app/{slug}`. Menus, QR, offers, loyalty,
-> billing and staff management arrive in Phases 03–12 and are **not implemented yet**.
+> Status: **Phase 03 — Employees, roles and branch access** (ready for review; Phases 01–02 merged). See
+> [docs/PROJECT_STATUS.md](docs/PROJECT_STATUS.md).
+> Restaurants can register and be approved; owners get a workspace at `/app/{slug}` where they invite staff, assign
+> roles (system or custom) and branches, and manage basic branches. Platform staff manage user accounts. Menus, QR,
+> offers, loyalty and billing arrive in Phases 04–12 and are **not implemented yet**.
 
 ## Stack
 
@@ -44,7 +46,9 @@ php artisan mezaplus:create-platform-admin
 
 The account receives the platform Owner role and can open `/platform`. Restaurant owners register at `/register`;
 new restaurants wait for approval under **Platform administration → Restaurants** (see the
-[administrator guide](docs/guides/admin-guide.md)). Each restaurant's workspace is at `/app/{slug}`.
+[administrator guide](docs/guides/admin-guide.md)). Each restaurant's workspace is at `/app/{slug}`; staff are
+invited from **Employees** and accept at `/invitations/{token}`. Emails are queued: run `php artisan queue:work`
+locally (with `MAIL_MAILER=log` they are written to `storage/logs`).
 
 ## Tests
 

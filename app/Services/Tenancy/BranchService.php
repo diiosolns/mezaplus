@@ -1,0 +1,131 @@
+<?php
+
+namespace App\Services\Tenancy;
+
+use App\Enums\Tenancy\BranchStatus;
+use App\Exceptions\Access\BranchProtected;
+use App\Models\Tenancy\Branch;
+use App\Models\Tenancy\Tenant;
+use App\Models\User;
+use App\Services\Audit\AuditService;
+use App\Support\TenantContext;
+use Illuminate\Support\Facades\DB;
+
+/**
+ * Basic branch management needed for branch assignment (SRS §07.3; Phase 05 adds hours,
+ * tables and profile details). Callers authorize (branches.* permission and branch scope).
+ * Exactly one primary branch per restaurant (enforced by a unique generated column); the
+ * primary branch cannot be deactivated or deleted; assigned branches cannot be deleted.
+ */
+class BranchService
+{
+    public function __construct(
+        private readonly TenantContext $context,
+        private readonly AuditService $audit,
+    ) {}
+
+    /** @param  array{name: string, slug: string, address?: ?string, phone?: ?string}  $data */
+    public function create(array $data, User $actor): Branch
+    {
+        $this->context->tenantOrFail('create branch');
+
+        return DB::transaction(function () use ($data, $actor): Branch {
+            $branch = new Branch($this->attributes($data));
+            $branch->forceFill(['status' => BranchStatus::Active, 'is_primary' => false])->save();
+            $this->audit->record('branch.created', $branch, ['name' => $branch->name, 'slug' => $branch->slug], actor: $actor);
+
+            return $branch;
+        });
+    }
+
+    /** @param  array{name: string, slug: string, address?: ?string, phone?: ?string}  $data */
+    public function update(Branch $branch, array $data, User $actor): Branch
+    {
+        return DB::transaction(function () use ($branch, $data, $actor): Branch {
+            $locked = $this->lock($branch);
+            $locked->fill($this->attributes($data));
+            $changes = array_keys($locked->getDirty());
+            $locked->save();
+            $this->audit->record('branch.updated', $locked, ['changed' => $changes], actor: $actor);
+
+            return $locked;
+        });
+    }
+
+    public function setStatus(Branch $branch, BranchStatus $status, User $actor): void
+    {
+        DB::transaction(function () use ($branch, $status, $actor): void {
+            $locked = $this->lock($branch);
+
+            if ($locked->is_primary && $status !== BranchStatus::Active) {
+                throw new BranchProtected(__('The primary branch cannot be deactivated. Make another branch primary first.'));
+            }
+
+            if ($locked->status === $status) {
+                return;
+            }
+
+            $locked->forceFill(['status' => $status])->save();
+            $this->audit->record('branch.status_changed', $locked, ['to' => $status->value], actor: $actor);
+        });
+    }
+
+    /** Moves the primary flag under a tenant-row lock so concurrent changes serialise. */
+    public function makePrimary(Branch $branch, User $actor): void
+    {
+        $tenant = $this->context->tenantOrFail('change primary branch');
+
+        DB::transaction(function () use ($branch, $actor, $tenant): void {
+            Tenant::query()->whereKey($tenant->id)->lockForUpdate()->firstOrFail();
+            $locked = $this->lock($branch);
+
+            if ($locked->is_primary) {
+                return;
+            }
+
+            if (! $locked->isActive()) {
+                throw new BranchProtected(__('Only an active branch can be the primary branch.'));
+            }
+
+            $previous = Branch::query()->where('is_primary', true)->lockForUpdate()->first();
+            $previous?->forceFill(['is_primary' => false])->save();
+            $locked->forceFill(['is_primary' => true])->save();
+
+            $this->audit->record('branch.primary_changed', $locked, ['previous' => $previous?->public_id], actor: $actor);
+        });
+    }
+
+    public function delete(Branch $branch, User $actor): void
+    {
+        DB::transaction(function () use ($branch, $actor): void {
+            $locked = $this->lock($branch);
+
+            if ($locked->is_primary) {
+                throw new BranchProtected(__('The primary branch cannot be deleted.'));
+            }
+
+            if (DB::table('membership_branches')->where('branch_id', $locked->id)->lockForUpdate()->exists()) {
+                throw new BranchProtected(__('Employees are assigned to this branch. Deactivate it instead, or change their branches first.'));
+            }
+
+            $this->audit->record('branch.deleted', $locked, ['name' => $locked->name, 'slug' => $locked->slug], actor: $actor);
+            $locked->delete();
+        });
+    }
+
+    private function lock(Branch $branch): Branch
+    {
+        return Branch::query()->whereKey($branch->id)->lockForUpdate()->firstOrFail();
+    }
+
+    /** @param  array<string, mixed>  $data  @return array<string, mixed> */
+    private function attributes(array $data): array
+    {
+        return [
+            'name' => trim((string) $data['name']),
+            'slug' => (string) $data['slug'],
+            'address' => ($a = trim((string) ($data['address'] ?? ''))) === '' ? null : $a,
+            'phone' => ($p = trim((string) ($data['phone'] ?? ''))) === '' ? null : $p,
+        ];
+    }
+}

@@ -39,13 +39,14 @@ Browser ─► routes (web, auth, platform, tenant*, customer*) ─► middlewar
 Global: `TrackRequestContext` (request id → logs, queued jobs, `X-Request-Id`; **clears `TenantContext`**) → … →
 `SecurityHeaders`. Web group adds: sessions, CSRF (`PreventRequestForgery` in Laravel 13), `SetLocale`.
 Route middleware aliases: `active` (`EnsureUserIsActive`), `platform` (`EnsurePlatformUser`, platform roles —
-ADR-0010), `tenant.resolve`, `tenant.membership`, `tenant.active[:setup]`.
+ADR-0010), `tenant.resolve`, `tenant.membership`, `tenant.active[:setup]`, `tenant.permission:<code>[,…]`
+(`EnsurePermission`), `tenant.branch[:param]` (`EnsureBranchAccess`).
 Unmatched URLs go through `Route::fallback` so 404 pages have session, locale and theme.
 
 Tenant workspace (`/app/{tenant}`), in this order:
 
 ```
-auth → verified → active → tenant.resolve → tenant.membership → tenant.active[:setup] → SubstituteBindings → can:<permission>
+auth → verified → active → tenant.resolve → tenant.membership → tenant.active[:setup] → tenant.permission:<code> → SubstituteBindings → tenant.branch
 ```
 
 - `ResolveTenant` looks the slug up (unscoped), sets `TenantContext` and is placed **before** `SubstituteBindings`
@@ -58,8 +59,12 @@ auth → verified → active → tenant.resolve → tenant.membership → tenant
   non-members cannot probe status (ADR-0011).
 - These three are also Livewire persistent middleware, so `/livewire/update` re-applies them.
 
-Still to come: `EnsureBranchAccess`, `EnsurePermission` (Phase 03), `EnsureSubscriptionActive`,
-`EnsureFeatureEnabled` (Phase 04), `ResolveCustomerSession` (Phases 07/09).
+- `EnsurePermission` (Phase 03): the member must hold at least one of the listed tenant codes (403 otherwise).
+- `EnsureBranchAccess` (Phase 03) runs **after** `SubstituteBindings` (priority list): the bound `{branch}` (or the
+  named parameter) must be in the member's branch scope (403 otherwise). Both are Livewire persistent middleware.
+- Controllers then authorize the **record** with a policy (authority over the target, ADR-0013).
+
+Still to come: `EnsureSubscriptionActive`, `EnsureFeatureEnabled` (Phase 04), `ResolveCustomerSession` (Phases 07/09).
 
 ## Tenancy (Phase 02, ADR-0011)
 
@@ -81,6 +86,24 @@ Still to come: `EnsureBranchAccess`, `EnsurePermission` (Phase 03), `EnsureSubsc
   **one transaction**; `TenantRegistered` is dispatched after commit (ADR-0012). Status changes go through
   `TenantStatusService` under `lockForUpdate`.
 - Audit: `AuditService` writes append-only `activity_logs` rows (actor, tenant, subject, request id, IP).
+
+## Access: employees, roles, branches (Phase 03, ADR-0013)
+
+- `TenantAccessService::can($user, $code, ?$tenant, ?$branch)` answers every tenant permission check (`Gate::before`);
+  passing a branch also requires `canAccessBranch()`. `branchIds($membership)` returns `null` for all branches.
+- `AccessAuthority` holds the no-escalation rules: assignable roles/permissions ⊆ the actor's, branches within the
+  actor's scope, manageable targets ⊆ the actor (never the owner or oneself). Policies (`TenantMembershipPolicy`,
+  `RolePolicy`, `BranchPolicy`, `EmployeeInvitationPolicy`, `UserPolicy`) and services both call it.
+- `EmployeeService` (invite, resend, revoke, accept, registerAndAccept, add, updateAccess/Details, deactivate,
+  reactivate, transferOwnership), `RoleService`, `BranchService`, `PlatformUserService`: one transaction each,
+  `lockForUpdate` on the rows they decide on (invitation row for acceptance, tenant row for ownership and primary
+  branch), audit record, events (`EmployeeInvited`, `EmployeeAccessChanged`, after commit) and mail after commit.
+- Invitations are accepted outside the workspace (`/invitations/{token}`), so `EmployeeService::accept()` sets the
+  tenant context itself from the invitation.
+- Livewire tables (`EmployeeTable`, `InvitationTable`, `Platform\UserTable`) re-authorize each action against the
+  record; a stale component of a demoted or deactivated member gets 403.
+- Navigation (`config/navigation.php`) shows Employees/Roles/Branches and platform Users only to holders of the
+  matching permission; the routes enforce the same codes.
 
 ## Front end
 

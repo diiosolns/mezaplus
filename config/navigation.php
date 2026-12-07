@@ -12,6 +12,7 @@ return [
     'platform' => [
         ['label' => 'Dashboard', 'route' => 'platform.dashboard', 'icon' => 'ti-layout-dashboard', 'ability' => 'platform.access'],
         ['label' => 'Restaurants', 'route' => 'platform.tenants.index', 'icon' => 'ti-building-store', 'ability' => 'platform.tenants.view', 'active' => 'platform.tenants.*'],
+        ['label' => 'Users', 'route' => 'platform.users.index', 'icon' => 'ti-users', 'ability' => 'platform.users.view', 'active' => 'platform.users.*'],
         ['label' => 'Settings', 'route' => 'platform.settings.index', 'icon' => 'ti-settings', 'ability' => 'platform.settings.manage'],
     ],
     'account' => [
@@ -22,5 +23,8 @@ return [
     ],
     'tenant' => [
         ['label' => 'Dashboard', 'route' => 'tenant.dashboard', 'icon' => 'ti-layout-dashboard', 'ability' => 'dashboard.view'],
+        ['label' => 'Employees', 'route' => 'tenant.employees.index', 'icon' => 'ti-users', 'ability' => 'employees.view', 'active' => 'tenant.employees.*'],
+        ['label' => 'Roles', 'route' => 'tenant.roles.index', 'icon' => 'ti-shield-check', 'ability' => 'roles.view', 'active' => 'tenant.roles.*'],
+        ['label' => 'Branches', 'route' => 'tenant.branches.index', 'icon' => 'ti-map-pin', 'ability' => 'branches.view', 'active' => 'tenant.branches.*'],
     ],
 ];

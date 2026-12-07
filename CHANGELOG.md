@@ -2,7 +2,35 @@
 
 All notable changes are recorded here. Versions follow the phase delivery plan (SRS §15).
 
-## [Unreleased] — Phase 02: Multi-tenancy and onboarding
+## [Unreleased] — Phase 03: Employees, roles and branch access
+
+### Added
+- Employees (`/app/{tenant}/employees`): invite by email or add directly (existing accounts join at once; new emails
+  get an account and a set-password link), edit roles, branch access and details, deactivate/reactivate with
+  immediate revocation, search and filters, recent access changes (ADR-0013).
+- Invitations: 32-byte token emailed once and stored only as SHA-256; 7-day expiry (`TENANCY_INVITATION_TTL_DAYS`),
+  single use under a row lock, bound to the invited email, re-send (new token, limited) and revoke; acceptance
+  re-checks the inviter's current authority. Works for people who already belong to another restaurant.
+- Custom restaurant roles (create, edit, clone system roles, delete when unused); system roles read-only.
+- Branch access: `branch_scope` (all/selected) and `membership_branches`; `tenant.permission:` and `tenant.branch`
+  middleware; branch-aware `TenantAccessService::can()`.
+- No privilege escalation (`AccessAuthority`): only roles/branches within the actor's own authority, only members
+  below the actor, never the owner or oneself; `subscription.manage` is owner-only.
+- Ownership transfer (password + typed slug, tenant row lock, old owner becomes Manager); exactly one owner, who can
+  never be deactivated or demoted.
+- Basic branch management: create, edit, activate/deactivate, change primary, delete unused non-primary branches.
+- Platform → Users: search, account details, suspend/reactivate (Owner/Administrator), grant/revoke platform roles
+  (Owner). New permissions `platform.users.view`, `platform.users.manage`, `platform.roles.manage`.
+- Tables `membership_branches`, `employee_profiles`, `employee_invitations`; columns on `tenant_memberships`
+  (`public_id`, `branch_scope`, `deactivated_at/by`) and `roles.public_id` (additive, backfilled).
+- Every access change is written to the activity log; Swahili translations for all new screens and emails.
+
+### Changed
+- Completing a password reset marks the email address verified (the link proves the mailbox).
+- Security headers keep a stricter `Referrer-Policy` set by a controller (invitation pages use `no-referrer`).
+- Workspace routes use `tenant.permission:` instead of `can:`.
+
+## Phase 02: Multi-tenancy and onboarding — merged 2026-12-06 (`ea5a236`)
 
 ### Added
 - Shared-database tenancy (ADR-0011): `TenantContext`, fail-closed `BelongsToTenant` scope, `ResolveTenant`,

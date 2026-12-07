@@ -92,7 +92,7 @@ class TenancySchemaTest extends TestCase
         $this->seed(ProductionSeeder::class);
 
         $this->assertSame($first, $counts());
-        $this->assertSame(6 + 47, $first[0]); // 6 platform + 47 tenant permission codes (SRS §08)
+        $this->assertSame(9 + 47, $first[0]); // 9 platform + 47 tenant permission codes (SRS §08, ADR-0013)
         $this->assertSame(3 + 9, $first[1]);
     }
 

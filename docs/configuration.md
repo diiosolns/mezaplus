@@ -25,6 +25,7 @@ MAIL_MAILER=smtp           # with MAIL_HOST/PORT/USERNAME/PASSWORD/FROM_ADDRESS
 | `MEZAPLUS_PLATFORM_OWNER_EMAILS` | empty | **Legacy.** Read only by the one-off `mezaplus:platform:bootstrap-owners` upgrade command; grants no access by itself (ADR-0010) |
 | `TENANCY_REGISTRATION_ENABLED` | `true` | Show and accept the public `/register` restaurant form |
 | `TENANCY_REQUIRES_APPROVAL` | `true` | New self-service restaurants start `pending` until a platform user approves them; `false` makes them `active` immediately |
+| `TENANCY_INVITATION_TTL_DAYS` | `7` | Days an employee invitation link stays valid (ADR-0013). Re-send cool-down (60 s) and limit (5 sends) are fixed in `config/tenancy.php` |
 | `MEZAPLUS_CONTACT_PHONE` | `+255752194092` | Seed value for the public phone (only used if not yet in DB) |
 | `MEZAPLUS_CONTACT_EMAIL` | `support@mezaplus.nizybit.pw` | Seed value for the public support email |
 | `MEZAPLUS_PASSWORD_CHECK_COMPROMISED` | `false` | Check new passwords against Have I Been Pwned (needs outbound HTTPS) |

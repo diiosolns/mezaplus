@@ -10,9 +10,11 @@ use Illuminate\Database\Eloquent\Attributes\Fillable;
 use Illuminate\Database\Eloquent\Attributes\UseFactory;
 use Illuminate\Database\Eloquent\Factories\HasFactory;
 use Illuminate\Database\Eloquent\Model;
+use Illuminate\Database\Eloquent\Relations\BelongsToMany;
 
 /**
- * SRS §07.3 branches (tenant-owned). Branch management screens arrive in Phase 05.
+ * SRS §07.3 branches (tenant-owned). Basic management in Phase 03; hours, tables and
+ * profile details arrive in Phase 05.
  *
  * @property int $id
  * @property int $tenant_id
@@ -48,6 +50,19 @@ class Branch extends Model
             'latitude' => 'decimal:7',
             'longitude' => 'decimal:7',
         ];
+    }
+
+    /** @return BelongsToMany<TenantMembership, $this> */
+    public function memberships(): BelongsToMany
+    {
+        return $this->belongsToMany(TenantMembership::class, 'membership_branches', 'branch_id', 'membership_id')
+            ->withPivot('tenant_id')
+            ->withTimestamps();
+    }
+
+    public function isActive(): bool
+    {
+        return $this->status === BranchStatus::Active;
     }
 
     public function getRouteKeyName(): string

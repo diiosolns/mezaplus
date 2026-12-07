@@ -4,6 +4,7 @@ use App\Http\Controllers\Account\DashboardController;
 use App\Http\Controllers\Account\ProfileController;
 use App\Http\Controllers\Account\RestaurantController;
 use App\Http\Controllers\Marketing\PageController;
+use App\Http\Controllers\Onboarding\InvitationController;
 use App\Http\Controllers\Onboarding\RegisterRestaurantController;
 use App\Http\Controllers\Preferences\LocaleController;
 use App\Http\Controllers\Preferences\ThemeController;
@@ -39,6 +40,17 @@ Route::middleware('active')->group(function () {
     Route::get('/register', [RegisterRestaurantController::class, 'create'])->name('register');
     Route::post('/register', [RegisterRestaurantController::class, 'store'])->middleware('throttle:registration')->name('register.store');
 });
+
+/*
+| Employee invitations (ADR-0013): open the emailed link, then sign in and accept, or
+| create an account for the invited email. Tokens are 64 hex characters.
+*/
+Route::middleware(['active', 'throttle:invitation-accept'])->prefix('invitations/{token}')->where(['token' => '[a-f0-9]{64}'])
+    ->name('invitations.')->group(function () {
+        Route::get('/', [InvitationController::class, 'show'])->name('show');
+        Route::post('/accept', [InvitationController::class, 'accept'])->middleware('auth')->name('accept');
+        Route::post('/register', [InvitationController::class, 'register'])->middleware('guest')->name('register');
+    });
 
 /*
 | Signed-in account area, including the restaurant switcher. Restaurant workspaces
