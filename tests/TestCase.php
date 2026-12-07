@@ -8,6 +8,7 @@ use App\Enums\Tenancy\RegistrationSource;
 use App\Enums\Tenancy\TenantStatus;
 use App\Models\Access\Role;
 use App\Models\Billing\SubscriptionPlan;
+use App\Models\Menu\Allergen;
 use App\Models\Tenancy\Branch;
 use App\Models\Tenancy\Tenant;
 use App\Models\Tenancy\TenantMembership;
@@ -18,6 +19,7 @@ use App\Support\TenantContext;
 use Closure;
 use Database\Seeders\AccessCatalogSeeder;
 use Database\Seeders\BillingCatalogSeeder;
+use Database\Seeders\MenuReferenceSeeder;
 use Illuminate\Foundation\Testing\TestCase as BaseTestCase;
 use Illuminate\Support\Str;
 
@@ -39,6 +41,10 @@ abstract class TestCase extends BaseTestCase
 
         if (! SubscriptionPlan::query()->exists()) {
             $this->seed(BillingCatalogSeeder::class);
+        }
+
+        if (! Allergen::query()->exists()) {
+            $this->seed(MenuReferenceSeeder::class);
         }
     }
 
