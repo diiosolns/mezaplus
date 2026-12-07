@@ -26,6 +26,7 @@ use App\Policies\UserPolicy;
 use App\Services\Access\PlatformAccessService;
 use App\Services\Access\TenantAccessService;
 use App\Services\Billing\FeatureAccessService;
+use App\Services\Restaurant\PublishReadinessService;
 use App\Support\Access\PermissionCatalog;
 use App\Support\TenantContext;
 use App\Support\ThemeResolver;
@@ -54,6 +55,8 @@ class AppServiceProvider extends ServiceProvider
         $this->app->scoped(TenantContext::class);
         // Plan features are cached per request/job only (limits can change at any time).
         $this->app->scoped(FeatureAccessService::class);
+        // Later modules add readiness checks per request (Phase 06 menu items).
+        $this->app->scoped(PublishReadinessService::class);
     }
 
     public function boot(): void
@@ -91,6 +94,7 @@ class AppServiceProvider extends ServiceProvider
         RateLimiter::for('invitation-accept', fn (Request $request) => Limit::perMinute(10)->by((string) $request->ip()));
         RateLimiter::for('preferences', fn (Request $request) => Limit::perMinute(30)->by($request->user()?->id ?: (string) $request->ip()));
         RateLimiter::for('billing', fn (Request $request) => Limit::perMinute(10)->by($request->user()?->id ?: (string) $request->ip()));
+        RateLimiter::for('uploads', fn (Request $request) => Limit::perMinute(20)->by($request->user()?->id ?: (string) $request->ip()));
     }
 
     /**

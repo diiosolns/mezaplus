@@ -13,6 +13,8 @@ use App\Exceptions\Tenancy\SlugUnavailable;
 use App\Models\Access\Role;
 use App\Models\Billing\SubscriptionPlan;
 use App\Models\Menu\Menu;
+use App\Models\Restaurant\RestaurantBranding;
+use App\Models\Restaurant\RestaurantProfile;
 use App\Models\Tenancy\Branch;
 use App\Models\Tenancy\Tenant;
 use App\Models\Tenancy\TenantMembership;
@@ -106,6 +108,11 @@ class TenantRegistrationService
 
             $menu = new Menu(['name' => __('Main Menu', [], $data->locale), 'slug' => 'main-menu']);
             $menu->forceFill(['status' => 'draft'])->save();
+
+            // Restaurant profile and default branding (Phase 05, ADR-0015).
+            $profile = new RestaurantProfile;
+            $profile->forceFill(['display_name' => $tenant->name])->save();
+            (new RestaurantBranding)->save();
 
             // Billing (ADR-0014): trial on the chosen plan, or a paid period with its first
             // invoice when the platform starts the restaurant as active-paid.

@@ -13,8 +13,8 @@ use App\Support\TenantContext;
 use Illuminate\Support\Facades\DB;
 
 /**
- * Basic branch management needed for branch assignment (SRS §07.3; Phase 05 adds hours,
- * tables and profile details). Callers authorize (branches.* permission and branch scope).
+ * Branch management (SRS §07.3): details and location here; hours in BranchHoursService and
+ * tables in TableService (Phase 05). Callers authorize (branches.* permission and scope).
  * Exactly one primary branch per restaurant (enforced by a unique generated column); the
  * primary branch cannot be deactivated or deleted; assigned branches cannot be deleted.
  */
@@ -26,7 +26,7 @@ class BranchService
         private readonly FeatureAccessService $features,
     ) {}
 
-    /** @param  array{name: string, slug: string, address?: ?string, phone?: ?string}  $data */
+    /** @param  array{name: string, slug: string, address?: ?string, phone?: ?string, latitude?: mixed, longitude?: mixed}  $data */
     public function create(array $data, User $actor): Branch
     {
         $tenant = $this->context->tenantOrFail('create branch');
@@ -41,7 +41,7 @@ class BranchService
         });
     }
 
-    /** @param  array{name: string, slug: string, address?: ?string, phone?: ?string}  $data */
+    /** @param  array{name: string, slug: string, address?: ?string, phone?: ?string, latitude?: mixed, longitude?: mixed}  $data */
     public function update(Branch $branch, array $data, User $actor): Branch
     {
         return DB::transaction(function () use ($branch, $data, $actor): Branch {
@@ -116,6 +116,10 @@ class BranchService
                 throw new BranchProtected(__('Employees are assigned to this branch. Deactivate it instead, or change their branches first.'));
             }
 
+            if (DB::table('restaurant_tables')->where('branch_id', $locked->id)->lockForUpdate()->exists()) {
+                throw new BranchProtected(__('This branch has tables. Deactivate it instead, or delete its tables first.'));
+            }
+
             $this->audit->record('branch.deleted', $locked, ['name' => $locked->name, 'slug' => $locked->slug], actor: $actor);
             $locked->delete();
         });
@@ -129,11 +133,22 @@ class BranchService
     /** @param  array<string, mixed>  $data  @return array<string, mixed> */
     private function attributes(array $data): array
     {
-        return [
+        $attributes = [
             'name' => trim((string) $data['name']),
             'slug' => (string) $data['slug'],
             'address' => ($a = trim((string) ($data['address'] ?? ''))) === '' ? null : $a,
             'phone' => ($p = trim((string) ($data['phone'] ?? ''))) === '' ? null : $p,
         ];
+
+        // Location is optional but always given as a pair (validated by the request).
+        if (array_key_exists('latitude', $data) || array_key_exists('longitude', $data)) {
+            $lat = $data['latitude'] ?? null;
+            $lng = $data['longitude'] ?? null;
+            $set = $lat !== null && $lat !== '' && $lng !== null && $lng !== '';
+            $attributes['latitude'] = $set ? number_format((float) $lat, 7, '.', '') : null;
+            $attributes['longitude'] = $set ? number_format((float) $lng, 7, '.', '') : null;
+        }
+
+        return $attributes;
     }
 }
