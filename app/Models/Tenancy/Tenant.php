@@ -4,6 +4,7 @@ namespace App\Models\Tenancy;
 
 use App\Enums\Tenancy\MembershipStatus;
 use App\Enums\Tenancy\TenantStatus;
+use App\Models\Billing\TenantSubscription;
 use App\Models\Concerns\HasPublicId;
 use App\Models\Menu\Menu;
 use App\Models\Scopes\TenantScope;
@@ -13,6 +14,7 @@ use Illuminate\Database\Eloquent\Attributes\UseFactory;
 use Illuminate\Database\Eloquent\Factories\HasFactory;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\HasMany;
+use Illuminate\Database\Eloquent\Relations\HasOne;
 use Illuminate\Support\Carbon;
 
 /**
@@ -101,6 +103,12 @@ class Tenant extends Model
     public function menus(): HasMany
     {
         return $this->hasMany(Menu::class)->withoutGlobalScope(TenantScope::class);
+    }
+
+    /** @return HasOne<TenantSubscription, $this> */
+    public function subscription(): HasOne
+    {
+        return $this->hasOne(TenantSubscription::class)->withoutGlobalScope(TenantScope::class);
     }
 
     public function isActive(): bool
