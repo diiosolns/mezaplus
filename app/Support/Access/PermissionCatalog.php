@@ -36,6 +36,10 @@ final class PermissionCatalog
             'platform.users.view' => ['View user accounts', 'users'],
             'platform.users.manage' => ['Suspend and reactivate user accounts', 'users'],
             'platform.roles.manage' => ['Grant and revoke platform roles', 'roles'],
+            'platform.plans.view' => ['View subscription plans', 'plans'],
+            'platform.plans.manage' => ['Create and edit subscription plans, prices and limits', 'plans'],
+            'platform.billing.view' => ['View subscriptions, invoices and payments', 'billing'],
+            'platform.billing.manage' => ['Record and confirm payments, issue and void invoices, change subscriptions', 'billing'],
             'platform.settings.manage' => ['Manage platform settings', 'settings'],
             'platform.audit.view' => ['View platform audit logs', 'audit'],
         ];
@@ -89,9 +93,11 @@ final class PermissionCatalog
             'administrator' => ['name' => 'Administrator', 'permissions' => [
                 'platform.access', 'platform.tenants.view', 'platform.tenants.create', 'platform.tenants.status',
                 'platform.users.view', 'platform.users.manage', 'platform.audit.view',
+                'platform.plans.view', 'platform.billing.view', 'platform.billing.manage',
             ]],
             'support' => ['name' => 'Support', 'permissions' => [
                 'platform.access', 'platform.tenants.view', 'platform.users.view', 'platform.audit.view',
+                'platform.plans.view', 'platform.billing.view',
             ]],
         ];
     }

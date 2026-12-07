@@ -38,6 +38,18 @@
                         @error('locale')<div class="invalid-feedback">{{ $message }}</div>@enderror
                     </div>
                 </div>
+                <h3 class="mt-2">{{ __('Subscription') }}</h3>
+                <div class="row">
+                    <div class="col-md-6">@include('partials.billing.plan-select', ['hint' => __('Hidden plans are also offered here.')])</div>
+                    <div class="col-md-6 mb-3">
+                        <label class="form-label" for="subscription_start">{{ __('Start as') }}</label>
+                        <select id="subscription_start" name="subscription_start" class="form-select @error('subscription_start') is-invalid @enderror">
+                            <option value="trial" @selected(old('subscription_start', 'trial') === 'trial')>{{ __('Free trial') }}</option>
+                            <option value="paid" @selected(old('subscription_start') === 'paid')>{{ __('Active, with the first invoice issued now') }}</option>
+                        </select>
+                        @error('subscription_start')<div class="invalid-feedback">{{ $message }}</div>@enderror
+                    </div>
+                </div>
                 <h3 class="mt-2">{{ __('Owner') }}</h3>
                 <div class="row">
                     <div class="col-md-6 mb-3">

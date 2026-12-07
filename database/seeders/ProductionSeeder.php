@@ -15,6 +15,7 @@ class ProductionSeeder extends Seeder
         $this->call([
             PlatformSettingsSeeder::class,
             AccessCatalogSeeder::class,
+            BillingCatalogSeeder::class,
         ]);
     }
 }

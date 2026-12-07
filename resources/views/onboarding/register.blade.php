@@ -69,6 +69,7 @@
                 </select>
                 @error('business_type')<div class="invalid-feedback">{{ $message }}</div>@enderror
             </div>
+            @include('partials.billing.plan-select')
             <div class="d-none" aria-hidden="true">
                 <label for="website">{{ __('Leave this field empty') }}</label>
                 <input id="website" name="website" tabindex="-1" autocomplete="off">

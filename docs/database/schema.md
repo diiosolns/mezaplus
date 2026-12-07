@@ -29,6 +29,10 @@ Migrations are additive; never `migrate:fresh`/`reset` on real data.
 | 17 | `2026_12_07_100300_create_membership_branches_table` | `membership_branches` |
 | 18 | `2026_12_07_100400_create_employee_profiles_table` | `employee_profiles` |
 | 19 | `2026_12_07_100500_create_employee_invitations_table` | `employee_invitations` |
+| 20 | `2026_12_08_100100_create_subscription_plan_tables` | `subscription_plans`, `subscription_plan_prices`, `features`, `plan_features` |
+| 21 | `2026_12_08_100200_create_tenant_subscriptions_table` | `tenant_subscriptions` |
+| 22 | `2026_12_08_100300_create_invoices_tables` | `invoices`, `invoice_items` |
+| 23 | `2026_12_08_100400_create_payments_table` | `payments` |
 
 Migration 1 replaces the Laravel skeleton's users migration before any deployment (no data existed).
 
@@ -233,10 +237,91 @@ NULL, `phone` VARCHAR(20) NULL (addition), `employment_status` VARCHAR(20) defau
 | timestamps | | index `employee_invitations_tenant_created_ix` |
 
 
+## Phase 04 tables (subscriptions and billing — ADR-0014)
+
+All four migrations are additive and change no existing table. Money columns are `DECIMAL(18,2)`, currency is `CHAR(3)` (TZS), and timestamps are UTC.
+
+### subscription_plans (SRS §07.1) — platform catalogue, not tenant-owned
+| Column | Type | Notes |
+|---|---|---|
+| id, public_id | | `public_id` unique `subscription_plans_public_id_uq` (platform URLs) |
+| code | VARCHAR(50) | unique `subscription_plans_code_uq`; permanent (`starter`, `business`, `premium`) |
+| name, description | VARCHAR(100), VARCHAR(255) NULL | |
+| status | VARCHAR(20) default `active` | `active` / `archived` (plans are never deleted) |
+| is_public | BOOLEAN default true | offered on the pricing page, at registration and on the plan choice (addition) |
+| trial_days | SMALLINT UNSIGNED default 14 | |
+| sort_order | SMALLINT UNSIGNED default 0 | index `subscription_plans_status_sort_ix (status, sort_order)` |
+
+### subscription_plan_prices (SRS §07.1)
+`id`, `plan_id` FK cascade, `currency` CHAR(3), `billing_cycle` VARCHAR(20) default `monthly`, `price` DECIMAL(18,2),
+`is_active` (addition), timestamps. Unique `subscription_plan_prices_uq (plan_id, currency, billing_cycle)`.
+Editing a price changes only future invoices.
+
+### features (SRS §07.1)
+`id`, `code` VARCHAR(100) unique `features_code_uq` (the 13 SRS §11.3 codes), `name`, `description`, `type` (`boolean`
+or `limit`, an addition), timestamps.
+
+### plan_features (SRS §07.1)
+`id`, `plan_id` FK cascade, `feature_id` FK restrict, `is_enabled`, `usage_limit` INT UNSIGNED NULL (**NULL = unlimited**
+for `*.limit` features), timestamps. Unique `plan_features_uq (plan_id, feature_id)`.
+
+### tenant_subscriptions (SRS §07.1) — T, one per restaurant
+| Column | Type | Notes |
+|---|---|---|
+| id, public_id, tenant_id | | unique `tenant_subscriptions_tenant_uq (tenant_id)`, unique `tenant_subscriptions_tenant_id_uq (tenant_id, id)` for composite FKs |
+| plan_id | FK restrict | the current plan |
+| status | VARCHAR(20) | `trialing` / `active` / `grace` / `restricted`. This is the **stored** status from the hourly job; access uses the status computed from the dates |
+| is_trial | BOOLEAN | |
+| billing_cycle, currency, price | | snapshot of the current plan price, used for the upgrade credit |
+| starts_at, ends_at | TIMESTAMP NULL | current period; index `tenant_subscriptions_status_ends_ix (status, ends_at)` |
+| trial_ends_at, grace_ends_at | TIMESTAMP NULL | `grace_ends_at = ends_at + BILLING_GRACE_DAYS` (= `ends_at` after cancellation); index `tenant_subscriptions_grace_ix` |
+| cancelled_at, cancel_at_period_end | | cancellation at the end of the period |
+| pending_plan_id, pending_plan_starts_at | FK restrict NULL | scheduled downgrade |
+| restricted_at | TIMESTAMP NULL | when the job recorded the restriction |
+| reminders_sent | JSON NULL | `"<kind>@<ends_at timestamp>" → sent at`; one email per kind per period |
+
+### invoices (SRS §07.1) — T
+| Column | Type | Notes |
+|---|---|---|
+| id, public_id, tenant_id | | unique `invoices_tenant_id_uq (tenant_id, id)` |
+| subscription_id | | composite FK `invoices_subscription_fk (tenant_id, subscription_id) → tenant_subscriptions (tenant_id, id)` (restrict) |
+| invoice_number | VARCHAR(30) | unique `invoices_number_uq`; `MP-YYYY-000001` from one global sequence |
+| type | VARCHAR(20) | `initial` / `renewal` / `upgrade` |
+| status | VARCHAR(20) | `issued` (unpaid) / `paid` / `void` |
+| plan_id, plan_code, plan_name, billing_cycle, period_starts_at, period_ends_at | | **snapshot**, never recomputed |
+| subtotal, tax_rate DECIMAL(5,2), tax, total, amount_paid, currency | | balance = total − amount_paid |
+| issued_at, due_at, paid_at, voided_at, void_reason | | index `invoices_tenant_status_due_ix`, `invoices_status_issued_ix` |
+| created_by | FK users NULL (set null) | |
+| open_subscription_id | stored generated: `subscription_id` while `issued`, else NULL | unique `invoices_one_open_uq` allows **one open invoice per subscription** |
+
+### invoice_items (SRS §07.1) — T
+`id`, `tenant_id`, `invoice_id` (composite FK `invoice_items_invoice_fk`, cascade), `description` VARCHAR(255),
+`quantity`, `unit_price`, `amount` (negative for an upgrade credit), timestamps.
+
+### payments (SRS §07.1) — T
+| Column | Type | Notes |
+|---|---|---|
+| id, public_id, tenant_id | | |
+| invoice_id | | composite FK `payments_invoice_fk (tenant_id, invoice_id) → invoices (tenant_id, id)` (restrict) |
+| amount, currency | | never above the invoice balance |
+| method | VARCHAR(20) | `bank_transfer` / `mobile_money` / `cash` / `other` |
+| reference | VARCHAR(100) | normalised: trimmed, upper case, single spaces |
+| status | VARCHAR(20) | `pending` (restaurant notice) / `confirmed` / `rejected` |
+| paid_at, confirmed_at, rejected_at, rejection_reason, notes VARCHAR(255) | | |
+| submitted_by, recorded_by | FK users NULL (set null) | |
+| idempotency_key | CHAR(26) NULL | unique `payments_idempotency_uq`; the form's ULID |
+| reference_key | stored generated: `method:reference` unless rejected | unique `payments_reference_uq`: **one non-rejected payment per method and reference**, across all restaurants |
+
+Indexes `payments_tenant_invoice_ix`, `payments_status_created_ix`.
+
+`platform_settings` gains two keys, both rows with no new columns:
+- `billing.invoice_sequence`, the invoice counter, locked `FOR UPDATE`;
+- `billing.payment_instructions`.
+
+
 ## Coordination with later phases (additive only)
 | Phase | Adds | References |
 |---|---|---|
-| 04 | `subscription_plans`, `subscription_plan_prices`, `features`, `plan_features`, `tenant_subscriptions`, invoices, payments | `tenants.id`; reads `onboarding.plan_intent` |
 | 05 | `restaurant_profiles`, `restaurant_branding`, `branch_hours`, `branch_hour_exceptions`, `restaurant_tables`, `restaurant_social_links`, `media_assets` | `branches (tenant_id, id)` |
 | 06 | `menu_translations`, `menu_branches`, `menu_schedules`, categories, items, variants, modifiers… | `menus (tenant_id, id)` |
 

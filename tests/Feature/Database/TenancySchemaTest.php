@@ -92,8 +92,27 @@ class TenancySchemaTest extends TestCase
         $this->seed(ProductionSeeder::class);
 
         $this->assertSame($first, $counts());
-        $this->assertSame(9 + 47, $first[0]); // 9 platform + 47 tenant permission codes (SRS §08, ADR-0013)
+        $this->assertSame(13 + 47, $first[0]); // 13 platform + 47 tenant permission codes (SRS §08, ADR-0013/0014)
         $this->assertSame(3 + 9, $first[1]);
+    }
+
+    public function test_billing_catalogue_seeding_is_idempotent_and_keeps_platform_edits(): void
+    {
+        $this->seed(ProductionSeeder::class);
+        $counts = fn () => [DB::table('subscription_plans')->count(), DB::table('features')->count(), DB::table('plan_features')->count(), DB::table('subscription_plan_prices')->count()];
+        $first = $counts();
+
+        $this->assertSame([3, 13, 39, 3], $first); // SRS §11.3 proposed plans (ADR-0014)
+        $this->assertSame('20000.00', DB::table('subscription_plan_prices')->join('subscription_plans', 'subscription_plans.id', '=', 'subscription_plan_prices.plan_id')
+            ->where('subscription_plans.code', 'starter')->value('price'));
+
+        // A price edited by the platform owner survives a re-seed.
+        $starter = DB::table('subscription_plans')->where('code', 'starter')->value('id');
+        DB::table('subscription_plan_prices')->where('plan_id', $starter)->update(['price' => '25000.00']);
+        $this->seed(ProductionSeeder::class);
+
+        $this->assertSame($first, $counts());
+        $this->assertSame('25000.00', DB::table('subscription_plan_prices')->where('plan_id', $starter)->value('price'));
     }
 
     public function test_activity_logs_are_append_only(): void

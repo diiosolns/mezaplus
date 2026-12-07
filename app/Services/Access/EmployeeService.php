@@ -28,6 +28,7 @@ use App\Models\User;
 use App\Notifications\Tenancy\AddedToRestaurantNotification;
 use App\Notifications\Tenancy\EmployeeInvitationNotification;
 use App\Services\Audit\AuditService;
+use App\Services\Billing\FeatureAccessService;
 use App\Support\Access\PermissionCatalog;
 use App\Support\TenantContext;
 use Illuminate\Database\Eloquent\Collection;
@@ -55,6 +56,7 @@ class EmployeeService
         private readonly TenantAccessService $access,
         private readonly AccessAuthority $authority,
         private readonly AuditService $audit,
+        private readonly FeatureAccessService $features,
     ) {}
 
     // ---------------------------------------------------------------- invitations
@@ -71,6 +73,10 @@ class EmployeeService
             if ($existing !== null && $this->access->activeMembership($existing, $tenant) !== null) {
                 throw new AlreadyMember;
             }
+
+            // An open invitation holds an employee place until accepted or revoked (ADR-0014).
+            // Quota lock (tenant row) first: the billing lock order.
+            $this->features->reserve($tenant, 'employees.limit');
 
             if (EmployeeInvitation::query()->where('pending_email', $data->email)->lockForUpdate()->exists()) {
                 throw new AlreadyMember(__('An invitation is already open for this email. Re-send or revoke it instead.'));
@@ -303,6 +309,8 @@ class EmployeeService
             $actorMembership = $this->actorMembership($actor, $tenant);
             $this->assertAccessWithinAuthority($actorMembership, $data->access);
 
+            $this->features->reserve($tenant, 'employees.limit');
+
             $user = User::query()->where('email', $data->email)->lockForUpdate()->first();
             $created = false;
 
@@ -430,6 +438,10 @@ class EmployeeService
 
             if ($locked->isActive()) {
                 return;
+            }
+
+            if (! $locked->is_owner) {
+                $this->features->reserve($tenant, 'employees.limit');
             }
 
             $locked->forceFill(['status' => MembershipStatus::Active, 'deactivated_at' => null, 'deactivated_by' => null])->save();

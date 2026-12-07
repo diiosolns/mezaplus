@@ -2,10 +2,12 @@
 
 namespace App\Http\Controllers\Onboarding;
 
+use App\Exceptions\Billing\BillingRuleViolation;
 use App\Exceptions\Tenancy\OwnerEmailTaken;
 use App\Exceptions\Tenancy\SlugUnavailable;
 use App\Http\Controllers\Controller;
 use App\Http\Requests\Onboarding\RegisterRestaurantRequest;
+use App\Models\Billing\SubscriptionPlan;
 use App\Services\Tenancy\TenantRegistrationService;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Support\Facades\Auth;
@@ -22,6 +24,7 @@ class RegisterRestaurantController extends Controller
         return view('onboarding.register', [
             'businessTypes' => (array) config('tenancy.business_types'),
             'requiresApproval' => (bool) config('tenancy.registration.requires_approval'),
+            'plans' => SubscriptionPlan::query()->available()->where('is_public', true)->with('prices')->get(),
         ]);
     }
 
@@ -33,6 +36,8 @@ class RegisterRestaurantController extends Controller
             throw ValidationException::withMessages(['slug' => __('This address is already taken. Please choose another.')]);
         } catch (OwnerEmailTaken) {
             throw ValidationException::withMessages(['owner_email' => __('An account with this email already exists. Sign in first, then add your restaurant.')]);
+        } catch (BillingRuleViolation $e) {
+            throw ValidationException::withMessages(['plan' => $e->getMessage()]);
         }
 
         if ($result->ownerCreated) {

@@ -105,6 +105,34 @@ Still to come: `EnsureSubscriptionActive`, `EnsureFeatureEnabled` (Phase 04), `R
 - Navigation (`config/navigation.php`) shows Employees/Roles/Branches and platform Users only to holders of the
   matching permission; the routes enforce the same codes.
 
+## Billing: plans, subscriptions, features (Phase 04, ADR-0014)
+
+- Catalogue: `subscription_plans` → `subscription_plan_prices` (per billing cycle, `DECIMAL(18,2)`) and `plan_features` → `features`
+  (`config/features.php`; boolean features and `*.limit` features where `usage_limit` null = unlimited). Seeded
+  idempotently by `BillingCatalogSeeder`; edited by the platform in the Livewire `SubscriptionPlanBuilder` through
+  `PlanCatalogService` (a plan with subscribers keeps its code; prices apply to new invoices only).
+- One `tenant_subscriptions` row per restaurant. `SubscriptionService` owns the lifecycle (trial → active → grace →
+  restricted; cancel at period end, resume, renew, plan change, platform change/extend). The **effective status is
+  computed from the dates** (`effectiveStatus()`), so access is correct even before the hourly
+  `ProcessSubscriptionsJob` writes it (`sync()`, which dispatches `SubscriptionExpired`).
+- Plan changes: upgrades invoice the pro-rated difference (unused credit from the last paid invoice; trials earn
+  none) and switch when paid; downgrades are scheduled for the period end; usage over a lower limit is never deleted.
+- `InvoiceService` numbers invoices per year under a lock; `PaymentService` is **manual only**: restaurant payment
+  notices (pending) and platform-recorded/confirmed payments; an invoice at zero balance is paid and
+  `applyPaidInvoice()` restores or extends access in the same transaction. References are unique per method among
+  non-rejected payments; forms carry an idempotency key. **Lock order: subscription row, then invoice row.**
+- `FeatureAccessService` (scoped per request) answers `enabled()` / `limit()` / `usage()` and `reserve()`, the single
+  quota gate: inside the caller's transaction it locks the `tenants` row, refuses a restricted subscription
+  (`SubscriptionRestricted`) or an exceeded limit (`QuotaExceeded`). Branches and employees (active non-owner
+  members + open invitations) are built in; later modules `registerCounter()`.
+- Middleware: `subscription.active` (`EnsureSubscriptionActive`) guards the workspace; recovery routes
+  (subscription, invoices, employee/branch lists and deactivation) stay reachable. `feature:<code>`
+  (`EnsureFeatureEnabled`) gates plan features. Both run on Livewire update requests too.
+- Jobs: `ProcessSubscriptionsJob` (hourly: sync statuses, issue renewal invoices) and `SendSubscriptionRemindersJob`
+  (daily 08:00; each reminder sent once per period). Commands `mezaplus:billing:process` and
+  `mezaplus:billing:backfill` (gives existing restaurants a trial).
+- No payment gateway yet: Snippe is the proposed gateway, sandbox first, and live charges need separate approval.
+
 ## Front end
 
 - `resources/js/app.js` imports Tabler's bundled Bootstrap JS and registers the Alpine `themeSwitcher` component on

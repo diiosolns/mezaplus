@@ -4,11 +4,16 @@ namespace App\Providers;
 
 use App\Enums\Access\PermissionScope;
 use App\Http\Middleware\EnsureBranchAccess;
+use App\Http\Middleware\EnsureFeatureEnabled;
 use App\Http\Middleware\EnsurePermission;
+use App\Http\Middleware\EnsureSubscriptionActive;
 use App\Http\Middleware\EnsureTenantActive;
 use App\Http\Middleware\EnsureTenantMembership;
 use App\Http\Middleware\ResolveTenant;
 use App\Models\Access\Role;
+use App\Models\Billing\Invoice;
+use App\Models\Billing\Payment;
+use App\Models\Billing\TenantSubscription;
 use App\Models\Tenancy\Branch;
 use App\Models\Tenancy\EmployeeInvitation;
 use App\Models\Tenancy\TenantMembership;
@@ -20,6 +25,7 @@ use App\Policies\TenantMembershipPolicy;
 use App\Policies\UserPolicy;
 use App\Services\Access\PlatformAccessService;
 use App\Services\Access\TenantAccessService;
+use App\Services\Billing\FeatureAccessService;
 use App\Support\Access\PermissionCatalog;
 use App\Support\TenantContext;
 use App\Support\ThemeResolver;
@@ -46,6 +52,8 @@ class AppServiceProvider extends ServiceProvider
         // One tenant context per request / per job (scoped instances are flushed by the
         // queue worker between jobs; we also clear explicitly below).
         $this->app->scoped(TenantContext::class);
+        // Plan features are cached per request/job only (limits can change at any time).
+        $this->app->scoped(FeatureAccessService::class);
     }
 
     public function boot(): void
@@ -82,6 +90,7 @@ class AppServiceProvider extends ServiceProvider
         RateLimiter::for('invitations', fn (Request $request) => Limit::perHour(30)->by($request->user()?->id ?: (string) $request->ip()));
         RateLimiter::for('invitation-accept', fn (Request $request) => Limit::perMinute(10)->by((string) $request->ip()));
         RateLimiter::for('preferences', fn (Request $request) => Limit::perMinute(30)->by($request->user()?->id ?: (string) $request->ip()));
+        RateLimiter::for('billing', fn (Request $request) => Limit::perMinute(10)->by($request->user()?->id ?: (string) $request->ip()));
     }
 
     /**
@@ -135,6 +144,14 @@ class AppServiceProvider extends ServiceProvider
             EnsureTenantActive::class,
             EnsurePermission::class,
             EnsureBranchAccess::class,
+            EnsureSubscriptionActive::class,
+            EnsureFeatureEnabled::class,
         ]);
+
+        // Platform billing routes bind across tenants by public id (distinct parameter
+        // names so the workspace bindings above never apply).
+        Route::bind('billingSubscription', fn (string $value) => TenantSubscription::acrossTenants()->where('public_id', $value)->firstOrFail());
+        Route::bind('billingInvoice', fn (string $value) => Invoice::acrossTenants()->where('public_id', $value)->firstOrFail());
+        Route::bind('billingPayment', fn (string $value) => Payment::acrossTenants()->where('public_id', $value)->firstOrFail());
     }
 }

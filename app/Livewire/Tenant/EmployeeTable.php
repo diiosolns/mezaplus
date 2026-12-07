@@ -4,6 +4,8 @@ namespace App\Livewire\Tenant;
 
 use App\Enums\Tenancy\MembershipStatus;
 use App\Exceptions\Access\OwnershipProtected;
+use App\Exceptions\Billing\QuotaExceeded;
+use App\Exceptions\Billing\SubscriptionRestricted;
 use App\Livewire\Concerns\TenantAware;
 use App\Models\Tenancy\Branch;
 use App\Models\Tenancy\TenantMembership;
@@ -68,8 +70,12 @@ class EmployeeTable extends Component
         $target = $this->find($membership);
         $this->authorize('deactivate', $target);
 
-        $employees->reactivate($target, auth()->user());
-        session()->now('status', __('Employee reactivated.'));
+        try {
+            $employees->reactivate($target, auth()->user());
+            session()->now('status', __('Employee reactivated.'));
+        } catch (QuotaExceeded|SubscriptionRestricted $e) {
+            session()->now('error', $e->getMessage());
+        }
     }
 
     public function render(TenantAccessService $access): View

@@ -9,7 +9,8 @@ use App\Support\Tenancy\TenantSlug;
 /**
  * Input for TenantRegistrationService::register(). Either an existing owner is given, or
  * new-owner details (name + email; password for self-service, none when the platform
- * creates the account and the owner sets a password from the emailed link).
+ * creates the account and the owner sets a password from the emailed link). The plan code
+ * picks the subscription plan (default billing.default_plan); planIntent is trial or paid.
  */
 final readonly class TenantRegistrationData
 {
@@ -27,7 +28,14 @@ final readonly class TenantRegistrationData
         public ?string $ownerPhone = null,
         public ?string $ownerPassword = null,
         public string $planIntent = 'trial',
+        public ?string $planCode = null,
     ) {}
+
+    /** True when the subscription starts as a paid period with an invoice (platform choice). */
+    public function startsPaid(): bool
+    {
+        return $this->planIntent === 'paid';
+    }
 
     /** @param  array<string, mixed>  $input  validated input */
     public static function fromInput(array $input, RegistrationSource $source, ?User $existingOwner = null): self
@@ -45,7 +53,11 @@ final readonly class TenantRegistrationData
             ownerEmail: isset($input['owner_email']) ? strtolower(trim((string) $input['owner_email'])) : null,
             ownerPhone: ($input['owner_phone'] ?? null) ?: null,
             ownerPassword: ($input['password'] ?? null) ?: null,
-            planIntent: (string) config('tenancy.registration.default_plan_intent', 'trial'),
+            // Only the platform may start a restaurant as paid (ADR-0014 decision 1).
+            planIntent: $source === RegistrationSource::Platform && ($input['subscription_start'] ?? null) === 'paid'
+                ? 'paid'
+                : (string) config('tenancy.registration.default_plan_intent', 'trial'),
+            planCode: isset($input['plan']) && $input['plan'] !== '' ? (string) $input['plan'] : null,
         );
     }
 }

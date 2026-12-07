@@ -26,6 +26,13 @@ MAIL_MAILER=smtp           # with MAIL_HOST/PORT/USERNAME/PASSWORD/FROM_ADDRESS
 | `TENANCY_REGISTRATION_ENABLED` | `true` | Show and accept the public `/register` restaurant form |
 | `TENANCY_REQUIRES_APPROVAL` | `true` | New self-service restaurants start `pending` until a platform user approves them; `false` makes them `active` immediately |
 | `TENANCY_INVITATION_TTL_DAYS` | `7` | Days an employee invitation link stays valid (ADR-0013). Re-send cool-down (60 s) and limit (5 sends) are fixed in `config/tenancy.php` |
+| `BILLING_DEFAULT_PLAN` | `business` | Plan code preselected at registration and used by the backfill command (ADR-0014) |
+| `BILLING_TRIAL_DAYS` | `14` | Trial length used when the catalogue is first seeded (afterwards, each plan's trial days are edited on the plan) |
+| `BILLING_GRACE_DAYS` | `7` | Days of full access after an unpaid period ends, before the restaurant is restricted |
+| `BILLING_RENEWAL_INVOICE_DAYS` | `7` | Days before the period ends that the renewal invoice is issued |
+| `BILLING_INVOICE_DUE_DAYS` | `7` | Days from issue until an invoice is due |
+| `BILLING_TAX_RATE` | `0` | Tax percentage added to invoices (shown separately). VAT treatment awaits the owner's confirmation |
+| `BILLING_INVOICE_PREFIX` | `MP` | Invoice number prefix (`MP-2026-000001`) |
 | `MEZAPLUS_CONTACT_PHONE` | `+255752194092` | Seed value for the public phone (only used if not yet in DB) |
 | `MEZAPLUS_CONTACT_EMAIL` | `support@mezaplus.nizybit.pw` | Seed value for the public support email |
 | `MEZAPLUS_PASSWORD_CHECK_COMPROMISED` | `false` | Check new passwords against Have I Been Pwned (needs outbound HTTPS) |
@@ -40,10 +47,20 @@ After changing `.env` on a server with cached config, run `php artisan config:ca
 `platform_settings` keys `contact.phone`, `contact.email`: edited by the platform owner at **/platform/settings**
 or with `php artisan mezaplus:platform:contact --phone=… --email=…`. Seeders never overwrite them.
 
+`billing.payment_instructions` (bank account, mobile money number, which reference to use) is set by the platform owner at
+**/platform/settings** and shown to restaurants on their subscription and invoice pages.
+`billing.invoice_sequence` holds the last invoice number. It is maintained by the application under a row lock, so never edit it by hand.
+
+Plans, prices and plan features are runtime data, edited at **/platform/plans** (ADR-0014). The seeder only inserts missing rows.
+
 ## Fixed application settings
 - `config/tenancy.php`: slug length/pattern and the reserved slug list, business types, default plan intent (`trial`).
 - `config/app.php` `timezone` = `UTC` (do not change).
 - `config/database.php` mysql/mariadb: `engine=InnoDB`, `timezone=+00:00`, `utf8mb4_unicode_ci`.
-- `config/marketing.php`: indicative plans shown on `/pricing` (SRS §11.3).
+- `config/marketing.php`: SRS §11.3 plans, shown on `/pricing` only before the billing catalogue is seeded.
+- `config/features.php`: the SRS §11.3 feature catalogue (codes are fixed) and the proposed plans seeded once.
+- `config/billing.php`: the `BILLING_*` values above, the reminder days (`[7, 3, 1]`) and the restricted-state policy
+  (`restricted.public_menu_during_grace` true, `restricted.public_menu_when_restricted` false,
+  `restricted.redeem_issued_vouchers` true; applied by Phases 07, 08 and 10).
 - `config/navigation.php`: workspace navigation items with required abilities.
 - `config/livewire.php`: class-based components, brand progress-bar colour.

@@ -4,9 +4,9 @@
 |---|---|---|---|
 | 01 | Application foundation | `phase/01-foundation` | **Merged** — PR [#1](https://github.com/diiosolns/mezaplus/pull/1), merge `7c41166` |
 | 02 | Multi-tenancy and onboarding | `phase/02-tenancy` | **Merged** — PR [#2](https://github.com/diiosolns/mezaplus/pull/2), merge `ea5a236` |
-| 03 | Access: employees, roles, branches | `phase/03-access` | **Ready for review** (not merged) |
-| 04 | Billing: plans, subscriptions, invoices, limits | — | Not started (prerequisites: docs/phases/03/handover.md) |
-| 05 | Restaurant setup | — | Not started |
+| 03 | Access: employees, roles, branches | `phase/03-access` | **Merged** — PR [#3](https://github.com/diiosolns/mezaplus/pull/3), merge `20de7dc` |
+| 04 | Billing: plans, subscriptions, invoices, limits | `phase/04-billing` | **Ready for review** (not pushed, not merged) |
+| 05 | Restaurant profiles, branding, branches and tables | — | Not started (prerequisites: docs/phases/04/handover.md) |
 | 06 | Digital menu | — | Not started |
 | 07 | QR and customer portal | — | Not started |
 | 08 | Campaigns and coupons | — | Not started |
@@ -15,7 +15,7 @@
 | 11 | Analytics, exports, feedback | — | Not started |
 | 12 | QA, security, deployment, pilot | — | Not started |
 
-Baseline for Phase 03: `main` @ `ea5a236`.
+Baseline for Phase 04: `main` @ `20de7dc`.
 
 Merge metadata (PR URL, merge SHA) is recorded after the owner approves and the merge is verified on `origin/main`.
 
@@ -26,6 +26,14 @@ Merge metadata (PR URL, merge SHA) is recorded after the owner approves and the 
 - Recorded for Phase 03 (approved 2026-12-07): ADR-0013 access model — single owner with transfer, branch scope
   all/selected, no-escalation rules, hashed single-use invitations, direct add, deactivation, basic branches, custom
   roles, platform users screen; owner MFA deferred to Phase 12.
-- Housekeeping: delete the merged remote branches `phase/01-foundation` and `phase/02-tenancy` in the GitHub UI (the
-  session's GitHub proxy refuses branch deletion).
+- Recorded for Phase 04 (approved 2026-12-07): ADR-0014 — the 16 billing decisions (one subscription per restaurant,
+  14-day trial, 7-day grace, restricted mode, manual payments only, pro-rated upgrades, period-end downgrades, limits
+  never delete data, proposed pricing as seed data).
+- Housekeeping: delete the merged remote branches `phase/01-foundation`, `phase/02-tenancy` and `phase/03-access` in
+  the GitHub UI (the session's GitHub proxy refuses branch deletion).
+- Open: final pricing (the seeded TZS 20,000 / 50,000 / 100,000 monthly prices are SRS proposals, not validated).
+- Open: VAT/TRA — `BILLING_TAX_RATE` is 0; registration status, rate and invoice wording need the owner's
+  confirmation.
+- Open: payment gateway — Snippe proposed; integrate against its sandbox first; any live charge needs separate
+  approval. Until then payments are recorded manually.
 - Open: production hosting — confirm PHP 8.3+/MySQL 8 or MariaDB 10.6+ on the cPanel account.

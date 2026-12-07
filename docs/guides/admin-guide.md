@@ -1,4 +1,4 @@
-# Administrator guide (Phases 01–03)
+# Administrator guide (Phases 01–04)
 
 ## Create the first platform administrator
 1. On the server: `php artisan mezaplus:create-platform-admin` — enter name, email and a password (≥10 characters
@@ -9,9 +9,9 @@
 ## Platform roles
 | Role | Can |
 |---|---|
-| Owner | everything, including public contact details, the audit log and granting platform roles |
-| Administrator | view, approve, activate, suspend, archive and create restaurants; view, suspend and reactivate user accounts |
-| Support | view restaurants and user accounts only |
+| Owner | everything, including public contact details, plans, the audit log and granting platform roles |
+| Administrator | view, approve, activate, suspend, archive and create restaurants; view, suspend and reactivate user accounts; subscriptions, invoices and payments (confirm, reject, record, void, change plan, extend) |
+| Support | view restaurants, user accounts, plans, subscriptions, invoices and payments only |
 
 ```
 php artisan mezaplus:platform:role grant someone@example.com administrator
@@ -88,6 +88,61 @@ a non-primary branch with no staff assigned. Opening hours, tables and photos co
 **Transfer ownership**, type the restaurant address (slug) and your password. They become the owner, with billing;
 you become a Manager. Only the new owner can transfer it back. There is always exactly one owner, who cannot be
 deactivated.
+
+## Plans and billing (platform)
+Billing is **manual**: MezaPlus never charges a card or mobile wallet. Restaurants pay by bank or mobile money using
+the instructions you publish, then tell you; you confirm the payment against your statement. There is no payment
+gateway yet (Snippe is proposed; sandbox first, live charges only after separate approval).
+
+**Plans** (**Platform administration → Plans**, Owner edits, others view). Starter, Business and Premium are
+seeded with the SRS proposed prices (TZS 20,000 / 50,000 / 100,000 a month) — confirm them before launch.
+**New plan** or **Edit**: name, code (fixed once a restaurant uses the plan), description, display order, trial days,
+public (shown on `/pricing` and `/register`) and active, monthly price, and **Features and limits**: switch features on
+or off; for limits leave the value empty for unlimited, 0 means none. **Save plan**. Price changes apply to new
+invoices; lowering a limit never deletes anything — restaurants over it just cannot add more.
+
+**Payment instructions** (**Settings → Payment instructions**): the text restaurants see under **How to pay**
+(account names, numbers, what to write as the reference). Keep account numbers accurate; they are shown to every
+restaurant.
+
+**Subscriptions** (**Platform administration → Subscriptions**): filter by status or plan, open one to see the
+period, invoices and history. Administrators can **Change plan now (no invoice)**, **Extend by days (no invoice)**
+(for goodwill or offline arrangements) and **Open or issue the renewal invoice**. Each action is in the activity log.
+
+**Invoices** (**Invoices**): search by number or restaurant. Open one to **Record a payment** you have already
+received (method, reference, amount, date paid) or **Cancel invoice** (void) if it was issued by mistake.
+When the balance reaches zero the invoice is paid and the restaurant's access is restored or extended at once.
+
+**Payments** (**Payments**): restaurant payment notices wait as *Pending*. Check your bank or mobile-money
+statement, then **Confirm** or **Reject** (with a reason the restaurant sees). A reference can be used only once per
+method; a second notice with the same reference is refused.
+
+**Statuses.** *Trial* (14 days from registration) → *Active* (paid period) → *Grace* (7 days after the period
+ends; everything works, with a warning) → *Restricted* (unpaid after grace: the workspace shows only the dashboard,
+subscription, invoices and the employee/branch lists so the owner can pay or reduce usage; the public menu is hidden
+from Phase 07). Paying the open invoice restores access immediately.
+
+**Upgrading an installation** (once): `php artisan mezaplus:billing:backfill --dry-run`, then without `--dry-run`;
+existing restaurants get a trial on the default plan (`--plan=starter` to choose). The scheduler must run
+(`* * * * * php artisan schedule:run`): statuses are recorded hourly and reminders sent daily at 08:00.
+`php artisan mezaplus:billing:process [--reminders]` runs the same work by hand.
+
+## Subscription and invoices (for restaurant owners)
+Open your workspace → **Subscription**. Only the owner (and custom roles given the subscription view permission) sees it;
+only the owner can change it.
+- The page shows your plan, status, when the trial or period ends, **Usage** against your plan's limits
+  (employees include open invitations; you are not counted) and your invoices.
+- **Pay:** open an invoice (or **Renew now** / **Pay in advance**), follow **How to pay**, then fill in
+  **I have paid** — amount, method, the payment reference from your receipt, date — and **Send payment details**.
+  MezaPlus confirms it, usually within one working day; you get access as soon as it is confirmed.
+- **Change plan:** choose a plan → **Change**. A higher plan creates an invoice for the difference for the rest of
+  the period (minus what you already paid) and switches when it is paid. A lower plan starts at the end of the
+  current period; until then you keep the current plan (**Keep this plan** cancels the scheduled change). If you use
+  more than the lower plan allows, nothing is deleted, but you cannot add more until you are under the limit.
+- **Cancel subscription:** type your restaurant address to confirm. You keep access until the period ends, then
+  the workspace is restricted. **Keep my subscription** undoes it before then.
+- Reminders are emailed 7, 3 and 1 day before the period ends. If access is restricted, a banner explains why and
+  everything else is kept; pay the open invoice to continue.
 
 ## Language and theme
 Visitors switch language (EN/SW) and theme (light/dark/system) from the top bar; signed-in users' choices are saved

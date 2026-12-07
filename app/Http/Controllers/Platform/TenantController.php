@@ -3,11 +3,13 @@
 namespace App\Http\Controllers\Platform;
 
 use App\Enums\Tenancy\TenantStatus;
+use App\Exceptions\Billing\BillingRuleViolation;
 use App\Exceptions\Tenancy\OwnerEmailTaken;
 use App\Exceptions\Tenancy\SlugUnavailable;
 use App\Http\Controllers\Controller;
 use App\Http\Requests\Platform\StoreTenantRequest;
 use App\Models\Audit\ActivityLog;
+use App\Models\Billing\SubscriptionPlan;
 use App\Models\Tenancy\Tenant;
 use App\Services\Tenancy\TenantRegistrationService;
 use App\Support\Locales;
@@ -33,6 +35,7 @@ class TenantController extends Controller
         return view('platform.tenants.create', [
             'businessTypes' => (array) config('tenancy.business_types'),
             'locales' => Locales::supported(),
+            'plans' => SubscriptionPlan::query()->available()->with('prices')->get(),
         ]);
     }
 
@@ -44,6 +47,8 @@ class TenantController extends Controller
             throw ValidationException::withMessages(['slug' => __('This address is already taken. Please choose another.')]);
         } catch (OwnerEmailTaken) {
             throw ValidationException::withMessages(['owner_email' => __('An account with this email already exists.')]);
+        } catch (BillingRuleViolation $e) {
+            throw ValidationException::withMessages(['plan' => $e->getMessage()]);
         }
 
         return redirect()->route('platform.tenants.show', ['tenant' => $result->tenant->public_id])
@@ -61,6 +66,7 @@ class TenantController extends Controller
         return view('platform.tenants.show', [
             'tenant' => $tenant,
             'owners' => $tenant->owners()->with('user')->get(),
+            'subscription' => $tenant->subscription()->with('plan')->first(),
             'transitions' => $tenant->status->allowedTransitions(),
             'activity' => ActivityLog::query()
                 ->where('tenant_id', $tenant->id)

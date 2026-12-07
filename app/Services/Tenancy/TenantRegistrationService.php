@@ -7,9 +7,11 @@ use App\DTOs\Tenancy\TenantRegistrationResult;
 use App\Enums\Tenancy\RegistrationSource;
 use App\Enums\Tenancy\TenantStatus;
 use App\Events\Tenancy\TenantRegistered;
+use App\Exceptions\Billing\BillingRuleViolation;
 use App\Exceptions\Tenancy\OwnerEmailTaken;
 use App\Exceptions\Tenancy\SlugUnavailable;
 use App\Models\Access\Role;
+use App\Models\Billing\SubscriptionPlan;
 use App\Models\Menu\Menu;
 use App\Models\Tenancy\Branch;
 use App\Models\Tenancy\Tenant;
@@ -17,6 +19,7 @@ use App\Models\Tenancy\TenantMembership;
 use App\Models\Tenancy\TenantSetting;
 use App\Models\User;
 use App\Services\Audit\AuditService;
+use App\Services\Billing\SubscriptionService;
 use App\Support\Access\PermissionCatalog;
 use App\Support\Tenancy\TenantSlug;
 use App\Support\TenantContext;
@@ -31,8 +34,8 @@ use RuntimeException;
  * SRS §03/§10 TenantRegistrationService::register(): restaurant onboarding.
  *
  * Everything happens in ONE database transaction — owner account (when new), tenant,
- * default settings, owner membership + system Owner role, primary branch, draft menu and
- * the audit record. Any failure rolls all of it back. Side effects (TenantRegistered,
+ * default settings, owner membership + system Owner role, primary branch, draft menu, the
+ * subscription (trial, or paid with its first invoice — ADR-0014) and the audit record. Any failure rolls all of it back. Side effects (TenantRegistered,
  * email verification, password-set link) are dispatched only after commit.
  *
  * Concurrency: two registrations racing for one slug are serialised by the unique index
@@ -44,6 +47,7 @@ class TenantRegistrationService
     public function __construct(
         private readonly TenantContext $context,
         private readonly AuditService $audit,
+        private readonly SubscriptionService $subscriptions,
     ) {}
 
     public function register(TenantRegistrationData $data, ?User $actor = null): TenantRegistrationResult
@@ -103,12 +107,20 @@ class TenantRegistrationService
             $menu = new Menu(['name' => __('Main Menu', [], $data->locale), 'slug' => 'main-menu']);
             $menu->forceFill(['status' => 'draft'])->save();
 
+            // Billing (ADR-0014): trial on the chosen plan, or a paid period with its first
+            // invoice when the platform starts the restaurant as active-paid.
+            $plan = $this->plan($data);
+            $data->startsPaid()
+                ? $this->subscriptions->startPaid($tenant, $plan, $actor ?? $owner)
+                : $this->subscriptions->startTrial($tenant, $plan, $actor ?? $owner);
+
             $this->audit->record('tenant.registered', $tenant, [
                 'source' => $data->source->value,
                 'slug' => $tenant->slug,
                 'status' => $tenant->status->value,
                 'owner_id' => $owner->id,
                 'owner_created' => $ownerCreated,
+                'plan' => $plan->code,
             ], tenantId: $tenant->id, actor: $actor ?? $owner);
 
             TenantRegistered::dispatch($tenant->id, $owner->id, $data->source->value, $ownerCreated);
@@ -119,6 +131,22 @@ class TenantRegistrationService
 
             return new TenantRegistrationResult($tenant, $owner, $membership, $branch, $menu, $ownerCreated);
         });
+    }
+
+    private function plan(TenantRegistrationData $data): SubscriptionPlan
+    {
+        $code = $data->planCode ?? (string) config('billing.default_plan', 'business');
+        $plan = SubscriptionPlan::query()->with('prices')->where('code', $code)->first();
+
+        if ($plan === null && $data->planCode === null) {
+            throw new RuntimeException('The billing catalogue is not seeded (run: php artisan db:seed --class=ProductionSeeder --force).');
+        }
+
+        if ($plan === null || ! $plan->isAvailable() || ($data->source !== RegistrationSource::Platform && ! $plan->is_public)) {
+            throw new BillingRuleViolation(__('This plan is not available.'));
+        }
+
+        return $plan;
     }
 
     /** @return array{0: User, 1: bool} */
@@ -163,6 +191,7 @@ class TenantRegistrationService
     {
         return [
             'onboarding.plan_intent' => $data->planIntent,
+            'onboarding.plan' => $data->planCode ?? (string) config('billing.default_plan', 'business'),
             'onboarding.source' => $data->source->value,
             'onboarding.registered_by' => $actor?->id,
             'onboarding.checklist_dismissed' => false,

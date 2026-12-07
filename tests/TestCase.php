@@ -7,6 +7,7 @@ use App\DTOs\Tenancy\TenantRegistrationResult;
 use App\Enums\Tenancy\RegistrationSource;
 use App\Enums\Tenancy\TenantStatus;
 use App\Models\Access\Role;
+use App\Models\Billing\SubscriptionPlan;
 use App\Models\Tenancy\Branch;
 use App\Models\Tenancy\Tenant;
 use App\Models\Tenancy\TenantMembership;
@@ -16,6 +17,7 @@ use App\Services\Tenancy\TenantRegistrationService;
 use App\Support\TenantContext;
 use Closure;
 use Database\Seeders\AccessCatalogSeeder;
+use Database\Seeders\BillingCatalogSeeder;
 use Illuminate\Foundation\Testing\TestCase as BaseTestCase;
 use Illuminate\Support\Str;
 
@@ -33,6 +35,10 @@ abstract class TestCase extends BaseTestCase
     {
         if (! Role::query()->exists()) {
             $this->seed(AccessCatalogSeeder::class);
+        }
+
+        if (! SubscriptionPlan::query()->exists()) {
+            $this->seed(BillingCatalogSeeder::class);
         }
     }
 
@@ -60,6 +66,8 @@ abstract class TestCase extends BaseTestCase
             'slug' => $input['slug'] ?? Str::slug($name).'-'.strtolower(Str::random(4)),
             'business_type' => $input['business_type'] ?? 'restaurant',
             'locale' => $input['locale'] ?? 'en',
+            'plan' => $input['plan'] ?? null,
+            'subscription_start' => $input['subscription_start'] ?? null,
         ], RegistrationSource::Platform, $owner));
 
         if ($status !== TenantStatus::Active) {

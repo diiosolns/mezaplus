@@ -8,6 +8,7 @@ use App\Models\Tenancy\Branch;
 use App\Models\Tenancy\Tenant;
 use App\Models\User;
 use App\Services\Audit\AuditService;
+use App\Services\Billing\FeatureAccessService;
 use App\Support\TenantContext;
 use Illuminate\Support\Facades\DB;
 
@@ -22,14 +23,16 @@ class BranchService
     public function __construct(
         private readonly TenantContext $context,
         private readonly AuditService $audit,
+        private readonly FeatureAccessService $features,
     ) {}
 
     /** @param  array{name: string, slug: string, address?: ?string, phone?: ?string}  $data */
     public function create(array $data, User $actor): Branch
     {
-        $this->context->tenantOrFail('create branch');
+        $tenant = $this->context->tenantOrFail('create branch');
 
-        return DB::transaction(function () use ($data, $actor): Branch {
+        return DB::transaction(function () use ($data, $actor, $tenant): Branch {
+            $this->features->reserve($tenant, 'branches.limit');
             $branch = new Branch($this->attributes($data));
             $branch->forceFill(['status' => BranchStatus::Active, 'is_primary' => false])->save();
             $this->audit->record('branch.created', $branch, ['name' => $branch->name, 'slug' => $branch->slug], actor: $actor);
@@ -63,6 +66,11 @@ class BranchService
 
             if ($locked->status === $status) {
                 return;
+            }
+
+            if ($status === BranchStatus::Active) {
+                // Reactivating counts against the plan's branch limit (ADR-0014).
+                $this->features->reserve($this->context->tenantOrFail('activate branch'), 'branches.limit');
             }
 
             $locked->forceFill(['status' => $status])->save();

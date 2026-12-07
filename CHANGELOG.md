@@ -2,7 +2,36 @@
 
 All notable changes are recorded here. Versions follow the phase delivery plan (SRS §15).
 
-## [Unreleased] — Phase 03: Employees, roles and branch access
+## [Unreleased] — Phase 04: Subscription plans, billing and features
+
+### Added
+- Plans and features (ADR-0014): tables `subscription_plans`, `subscription_plan_prices`, `features`, `plan_features`; 13 features
+  (`config/features.php`); proposed Starter / Business / Premium plans (TZS 20,000 / 50,000 / 100,000 a month,
+  unvalidated) seeded idempotently by `BillingCatalogSeeder` (part of `ProductionSeeder`).
+- Platform → Plans: Livewire plan builder (name, code, description, public/active, trial days, prices per billing
+  cycle, feature switches and limits); a plan with subscribers keeps its code.
+- Subscriptions (`tenant_subscriptions`): trial, active, grace (7 days), restricted; renew, cancel at period end,
+  resume, upgrade (pro-rated invoice, switch on payment), downgrade (scheduled for the period end), platform plan
+  change and extension. Status is computed from dates; the hourly `ProcessSubscriptionsJob` records it.
+- Invoices (`invoices`, `invoice_items`, numbered `MP-YEAR-000001`) and manual payments (`payments`): restaurant
+  payment notices, platform confirm/reject/record, void; duplicate references and resubmitted forms are refused.
+  No payment gateway and no automatic charges.
+- Restaurant → Subscription: plan, status, usage against limits, invoices, payment instructions, plan change,
+  renew, cancel/resume (owner); invoice page with payment notice form.
+- Platform → Subscriptions, Invoices, Payments; payment instructions under Settings; subscription card on each
+  restaurant; plan choice on `/register` and on platform-created restaurants (trial or paid start).
+- `subscription.active` and `feature:` middleware; plan limits on branches and employees (open invitations count)
+  enforced under a restaurant row lock; recovery screens stay reachable while restricted.
+- Reminder emails 7/3/1 days before the period ends and on expiry (`SendSubscriptionRemindersJob`, daily).
+- Commands `mezaplus:billing:backfill` (trial for existing restaurants) and `mezaplus:billing:process`.
+- Permissions `platform.plans.view`, `platform.plans.manage`, `platform.billing.view`, `platform.billing.manage`;
+  `throttle:billing`; `BILLING_*` settings in `.env.example`; Swahili translations for all new screens and emails.
+
+### Changed
+- `/pricing` shows the live public plans (labelled proposed) instead of `config/marketing.php`.
+- Workspace routes outside the recovery set require an active subscription.
+
+## Phase 03: Employees, roles and branch access — merged 2026-12-07 (`20de7dc`)
 
 ### Added
 - Employees (`/app/{tenant}/employees`): invite by email or add directly (existing accounts join at once; new emails
