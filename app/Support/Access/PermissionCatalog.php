@@ -18,6 +18,9 @@ final class PermissionCatalog
 
     public const TENANT_OWNER = 'owner';
 
+    /** Restaurant permissions that only the owner membership holds; never put in any role (ADR-0013). */
+    public const OWNER_ONLY = ['subscription.manage'];
+
     /**
      * Platform permissions: code => [name, module].
      *
@@ -30,6 +33,9 @@ final class PermissionCatalog
             'platform.tenants.view' => ['View restaurants', 'tenants'],
             'platform.tenants.create' => ['Create restaurants', 'tenants'],
             'platform.tenants.status' => ['Approve, activate, suspend and archive restaurants', 'tenants'],
+            'platform.users.view' => ['View user accounts', 'users'],
+            'platform.users.manage' => ['Suspend and reactivate user accounts', 'users'],
+            'platform.roles.manage' => ['Grant and revoke platform roles', 'roles'],
             'platform.settings.manage' => ['Manage platform settings', 'settings'],
             'platform.audit.view' => ['View platform audit logs', 'audit'],
         ];
@@ -81,18 +87,19 @@ final class PermissionCatalog
         return [
             'owner' => ['name' => 'Owner', 'permissions' => array_keys(self::platformPermissions())],
             'administrator' => ['name' => 'Administrator', 'permissions' => [
-                'platform.access', 'platform.tenants.view', 'platform.tenants.create', 'platform.tenants.status', 'platform.audit.view',
+                'platform.access', 'platform.tenants.view', 'platform.tenants.create', 'platform.tenants.status',
+                'platform.users.view', 'platform.users.manage', 'platform.audit.view',
             ]],
             'support' => ['name' => 'Support', 'permissions' => [
-                'platform.access', 'platform.tenants.view', 'platform.audit.view',
+                'platform.access', 'platform.tenants.view', 'platform.users.view', 'platform.audit.view',
             ]],
         ];
     }
 
     /**
      * System restaurant roles (SRS §08), following the capability matrix. Roles the matrix
-     * does not detail (Branch Manager, Analyst, Read Only) use the narrowest reasonable set;
-     * restaurants can define custom roles from Phase 03.
+     * does not detail (Branch Manager, Analyst, Read Only) use the narrowest reasonable set
+     * (owner-approved, ADR-0013); restaurants define further custom roles themselves.
      *
      * @return array<string, array{name: string, permissions: list<string>}>
      */
@@ -135,6 +142,16 @@ final class PermissionCatalog
                 'subscription.view', 'audit_logs.view',
             ]))],
         ];
+    }
+
+    /**
+     * Restaurant permissions that may be placed in a custom role.
+     *
+     * @return list<string>
+     */
+    public static function assignableTenantPermissions(): array
+    {
+        return array_values(array_diff(array_keys(self::tenantPermissions()), self::OWNER_ONLY));
     }
 
     public static function scopeOf(string $code): ?PermissionScope
