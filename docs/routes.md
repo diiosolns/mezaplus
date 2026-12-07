@@ -67,8 +67,29 @@ Registration and middleware groups: `bootstrap/app.php`.
 | POST | `/platform/users/{user}/roles` | `platform.users.roles.grant` — `platform.roles.manage`; `role=owner|administrator|support` |
 | DELETE | `/platform/users/{user}/roles/{roleCode}` | `platform.users.roles.revoke` — `platform.roles.manage`; last Owner refused |
 
+Phase 04 billing routes (ADR-0014). `{plan}` binds `subscription_plans.public_id`. `{billingSubscription}`, `{billingInvoice}` and `{billingPayment}` bind tenant-owned rows across restaurants by `public_id` (`AppServiceProvider`). Mutations use `throttle:billing` (10/min per user).
+
+| Method | URI | Name | Permission |
+|---|---|---|---|
+| GET | `/platform/plans` | `platform.plans.index` | `platform.plans.view` |
+| GET | `/platform/plans/create` | `platform.plans.create` (Livewire `platform.subscription-plan-builder`) | `platform.plans.manage` |
+| GET | `/platform/plans/{plan:public_id}` | `platform.plans.edit` (same component; read-only without manage) | `platform.plans.view`; saving needs `platform.plans.manage` |
+| GET | `/platform/subscriptions` | `platform.subscriptions.index` (`q`, `status`, `plan` filters) | `platform.billing.view` |
+| GET | `/platform/subscriptions/{billingSubscription}` | `platform.subscriptions.show` | `platform.billing.view` |
+| POST | `/platform/subscriptions/{billingSubscription}/plan` | `platform.subscriptions.plan` (switch now, no invoice) | `platform.billing.manage` |
+| POST | `/platform/subscriptions/{billingSubscription}/extend` | `platform.subscriptions.extend` (`days` 1–365) | `platform.billing.manage` |
+| POST | `/platform/subscriptions/{billingSubscription}/renewal` | `platform.subscriptions.renewal` (open or issue the renewal invoice) | `platform.billing.manage` |
+| GET | `/platform/invoices` | `platform.invoices.index` (`q`, `status`) | `platform.billing.view` |
+| GET | `/platform/invoices/{billingInvoice}` | `platform.invoices.show` | `platform.billing.view` |
+| POST | `/platform/invoices/{billingInvoice}/payments` | `platform.invoices.payments.store` (record a verified payment; `idempotency_key` ULID) | `platform.billing.manage` |
+| POST | `/platform/invoices/{billingInvoice}/void` | `platform.invoices.void` (`reason`; unpaid only) | `platform.billing.manage` |
+| GET | `/platform/payments` | `platform.payments.index` (`status`, default pending) | `platform.billing.view` |
+| POST | `/platform/payments/{billingPayment}/confirm` | `platform.payments.confirm` | `platform.billing.manage` |
+| POST | `/platform/payments/{billingPayment}/reject` | `platform.payments.reject` (`reason`) | `platform.billing.manage` |
+| PUT | `/platform/settings/billing` | `platform.settings.billing` (`payment_instructions`) | `platform.settings.manage` |
+
 Platform routes bind tenants by ULID `public_id` (never by slug or numeric id). Other SRS §09.1 platform routes
-(plans, subscriptions, invoices, payments, analytics, audit-logs) are added by the phases that implement them.
+(analytics, audit-logs) are added by the phases that implement them.
 
 ## Restaurant workspace (SRS §09.2; prefix `/app/{tenant}`, names `tenant.*`)
 Group middleware (`bootstrap/app.php`): `web`, `auth`, `active`, `verified`, `tenant.resolve`, `tenant.membership`.
@@ -80,28 +101,43 @@ bind inside the tenant.
 | GET | `/app/{tenant}` | `tenant.home` | redirects to the dashboard |
 | GET | `/app/{tenant}/dashboard` | `tenant.dashboard` | `tenant.active:setup`, `tenant.permission:dashboard.view` |
 
-Phase 03 routes (all `tenant.active`; `{membership}`, `{role}`, `{branch}` are ULID `public_id`s bound inside the
-tenant, so another restaurant's ids give 404):
+Phase 03 and 04 routes (all `tenant.active`; `{membership}`, `{role}`, `{branch}`, `{invoice}` are ULID `public_id`s bound
+inside the tenant, so another restaurant's ids give 404). Since Phase 04 every route **without** a ✱ also has
+`subscription.active`. When the subscription is restricted, it redirects to the subscription page (or to the dashboard for members without
+`subscription.view`), and Livewire requests get 403. The ✱ routes stay reachable for recovery (ADR-0014).
 
 | Method | URI (after `/app/{tenant}`) | Name | Route middleware / policy |
 |---|---|---|---|
-| GET | `/employees` | `tenant.employees.index` | `employees.view` (Livewire `tenant.employee-table`, `tenant.invitation-table`) |
+| GET | `/subscription` ✱ | `tenant.subscription.show` | `subscription.view` |
+| POST | `/subscription/renew` ✱ | `tenant.subscription.renew` | `subscription.manage` (owner) |
+| POST | `/subscription/plan` ✱ | `tenant.subscription.plan` | `subscription.manage`; `plan` = a public, active plan code |
+| POST | `/subscription/cancel` ✱ | `tenant.subscription.cancel` | `subscription.manage`, `throttle:auth`; `confirm_slug` |
+| POST | `/subscription/resume` ✱ | `tenant.subscription.resume` | `subscription.manage` |
+| GET | `/subscription/invoices/{invoice}` ✱ | `tenant.subscription.invoice` | `subscription.view` |
+| POST | `/subscription/invoices/{invoice}/payments` ✱ | `tenant.subscription.payments.store` | `subscription.view`, `throttle:billing`; payment notice (`amount`, `method`, `reference`, `paid_at`, `notes`, `idempotency_key`) |
+
+
+| GET | `/employees` ✱ | `tenant.employees.index` | `employees.view` (Livewire `tenant.employee-table`, `tenant.invitation-table`) |
 | GET | `/employees/create` | `tenant.employees.create` | `employees.create` |
 | POST | `/employees` | `tenant.employees.store` | `employees.create`, `throttle:invitations` (30/h/user); `method=invite|add` |
-| GET | `/employees/{membership}` | `tenant.employees.show` | `employees.view` + policy `view` |
+| GET | `/employees/{membership}` ✱ | `tenant.employees.show` | `employees.view` + policy `view` |
 | PUT | `/employees/{membership}/access` | `tenant.employees.access.update` | `employees.update` + policy `update` (authority) |
 | PUT | `/employees/{membership}/details` | `tenant.employees.details.update` | `employees.update` + policy `update` |
-| PATCH | `/employees/{membership}/status` | `tenant.employees.status` | `employees.deactivate` + policy `deactivate` |
+| PATCH | `/employees/{membership}/status` ✱ | `tenant.employees.status` | `employees.deactivate` + policy `deactivate` |
 | POST | `/employees/{membership}/ownership` | `tenant.employees.ownership` | `throttle:auth`; owner only; `password`, `confirm_slug` |
 | GET | `/roles`, `/roles/{role}` | `tenant.roles.index`, `.show` | `roles.view` |
 | GET/POST | `/roles/create` (`?from={role}` clones), `/roles` | `tenant.roles.create`, `.store` | `roles.manage` |
 | GET/PUT/DELETE | `/roles/{role}/edit`, `/roles/{role}` | `tenant.roles.edit`, `.update`, `.destroy` | `roles.manage`; custom roles only |
-| GET | `/branches` | `tenant.branches.index` | `branches.view` (list filtered to the member's branches) |
+| GET | `/branches` ✱ | `tenant.branches.index` | `branches.view` (list filtered to the member's branches) |
 | GET/POST | `/branches/create`, `/branches` | `tenant.branches.create`, `.store` | `branches.create`; all-branch members only |
 | GET/PUT | `/branches/{branch}/edit`, `/branches/{branch}` | `tenant.branches.edit`, `.update` | `branches.update`, `tenant.branch` |
-| PATCH | `/branches/{branch}/status` | `tenant.branches.status` | `branches.update`, `tenant.branch` |
+| PATCH | `/branches/{branch}/status` ✱ | `tenant.branches.status` | `branches.update`, `tenant.branch` |
 | POST | `/branches/{branch}/primary` | `tenant.branches.primary` | `branches.update`, `tenant.branch`; all-branch members only |
 | DELETE | `/branches/{branch}` | `tenant.branches.destroy` | `branches.delete`, `tenant.branch`; non-primary, no staff assigned |
+
+Reactivating an employee or branch, inviting and adding are quota-checked (`FeatureAccessService::reserve()`), so they
+are refused while restricted or over the plan limit, with an explanatory message. Feature-gated module routes added later
+use `feature:<code>` (403 when the plan lacks it).
 
 Responses: unknown slug or non-member → 404; pending (non-owner), suspended, archived → 403 page explaining the
 status. Further §09.2 routes arrive with their modules (Phases 03–11).

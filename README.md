@@ -4,11 +4,12 @@ Multi-tenant restaurant SaaS for **digital menus, permanent QR codes, promotiona
 built for restaurants in Tanzania (English/Swahili, TZS, Africa/Dar_es_Salaam). A mobile app may follow later;
 this repository is the web application.
 
-> Status: **Phase 03 — Employees, roles and branch access** (ready for review; Phases 01–02 merged). See
+> Status: **Phase 04 — Subscription plans, billing and features** (ready for review; Phases 01–03 merged). See
 > [docs/PROJECT_STATUS.md](docs/PROJECT_STATUS.md).
-> Restaurants can register and be approved; owners get a workspace at `/app/{slug}` where they invite staff, assign
-> roles (system or custom) and branches, and manage basic branches. Platform staff manage user accounts. Menus, QR,
-> offers, loyalty and billing arrive in Phases 04–12 and are **not implemented yet**.
+> Restaurants register on a plan with a 14-day trial; owners run a workspace at `/app/{slug}` (staff, roles,
+> branches, subscription and invoices). The platform manages plans, subscriptions, invoices and manually confirmed
+> payments; plan limits are enforced. There is **no payment gateway** (no live charges). Menus, QR, offers and
+> loyalty arrive in Phases 05–12 and are **not implemented yet**.
 
 ## Stack
 
@@ -49,6 +50,14 @@ new restaurants wait for approval under **Platform administration → Restaurant
 [administrator guide](docs/guides/admin-guide.md)). Each restaurant's workspace is at `/app/{slug}`; staff are
 invited from **Employees** and accept at `/invitations/{token}`. Emails are queued: run `php artisan queue:work`
 locally (with `MAIL_MAILER=log` they are written to `storage/logs`).
+
+Billing runs on the scheduler (`php artisan schedule:work` locally; `* * * * * php artisan schedule:run` in cron).
+After upgrading an existing installation, give existing restaurants a subscription once:
+
+```bash
+php artisan mezaplus:billing:backfill --dry-run
+php artisan mezaplus:billing:backfill
+```
 
 ## Tests
 

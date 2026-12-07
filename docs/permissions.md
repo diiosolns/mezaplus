@@ -3,7 +3,8 @@
 SRS §08: platform roles (Owner, Administrator, Support), restaurant roles and a `module.action` permission catalogue.
 Single source of truth: `App\Support\Access\PermissionCatalog`, seeded by `AccessCatalogSeeder` (part of
 `ProductionSeeder`, idempotent). Decisions: [ADR-0010](decisions/ADR-0010-platform-roles.md),
-[ADR-0011](decisions/ADR-0011-tenancy-model.md), [ADR-0013](decisions/ADR-0013-access-model-and-invitations.md).
+[ADR-0011](decisions/ADR-0011-tenancy-model.md), [ADR-0013](decisions/ADR-0013-access-model-and-invitations.md),
+[ADR-0014](decisions/ADR-0014-subscriptions-billing-and-features.md).
 
 ## How a check is decided
 `Gate::before` sends every catalogue code to the service of its scope; anything else falls through to explicit gates
@@ -29,6 +30,10 @@ Platform roles never grant restaurant permissions, and restaurant memberships ne
 | `platform.roles.manage` | ✓ | — | — | `UserPolicy::manageRoles` (grant/revoke platform roles in the UI) |
 | `platform.settings.manage` | ✓ | — | — | `SettingsController`, `ContactSettings::mount()` and `save()` |
 | `platform.audit.view` | ✓ | ✓ | — | catalogue only (audit log screen pending) |
+| `platform.plans.view` | ✓ | ✓ | ✓ | `PlanController@index/edit`, `SubscriptionPlanBuilder::mount()` (Phase 04) |
+| `platform.plans.manage` | ✓ | — | — | `PlanController@create`, `SubscriptionPlanBuilder::save()` (re-checked on every save) |
+| `platform.billing.view` | ✓ | ✓ | ✓ | `BillingController` subscription/invoice/payment lists and detail pages |
+| `platform.billing.manage` | ✓ | ✓ | — | record/confirm/reject payments, void invoices, change plan, extend, issue renewal (`BillingController`) |
 
 Management: `php artisan mezaplus:create-platform-admin [--role=owner|administrator|support]`,
 `php artisan mezaplus:platform:role grant|revoke <email> <role>`, or **Platform → Users** (Owner only). Grants and revocations are written to `activity_logs`. Revoking the last Owner is refused (row-locked check).
@@ -62,6 +67,10 @@ System roles are defined in code and re-synchronised by the seeder; they are rea
 **Owner-only:** `subscription.manage` (`PermissionCatalog::OWNER_ONLY`) is held only by the owner membership and can
 never be put in a custom role.
 
+**Billing on the restaurant side (Phase 04, ADR-0014):**
+- `subscription.view` covers seeing the subscription page and invoices, and sending payment notices. Among the system roles only the Owner has it. Managers do not, because the SRS §08 matrix excludes them, but a custom role may grant it.
+- `subscription.manage` covers choosing a plan, renewing and cancelling (owner only).
+
 ## Custom roles and no privilege escalation (Phase 03, ADR-0013)
 - Restaurants create custom roles (`roles.manage`) from permissions **the editor holds**; owner-only codes excluded.
 - An actor assigns only roles whose permissions ⊆ their own, and only branches within their own scope (`all` only if
@@ -89,13 +98,26 @@ never be put in a custom role.
 | `EmployeeTable`, `InvitationTable` | `mount()`/`render()` `viewAny`; every action re-authorizes against the record |
 | `/platform/users*` | `platform.users.view/manage`, `platform.roles.manage` via `UserPolicy` |
 
+## Enforced in Phase 04
+| Where | Check |
+|---|---|
+| `/app/{tenant}/subscription*` | `tenant.permission:subscription.view` (page, invoices, payment notices) or `subscription.manage` (plan, renew, cancel, resume); invoices bind inside the tenant (another restaurant's → 404) |
+| workspace modules | `subscription.active` (`EnsureSubscriptionActive`): restricted → redirect to the subscription page or dashboard; Livewire/JSON → 403; recovery routes exempt (docs/routes.md ✱) |
+| feature-gated modules | `feature:<code>` (`EnsureFeatureEnabled`) → 403 when the plan lacks the feature; navigation items may declare `feature` |
+| adding branches/employees/invitations, reactivation | `FeatureAccessService::reserve()` in the service transaction (tenant row lock): `QuotaExceeded` / `SubscriptionRestricted` |
+| `/platform/plans*` | `platform.plans.view` / `platform.plans.manage` |
+| `/platform/subscriptions*`, `/platform/invoices*`, `/platform/payments*` | `platform.billing.view` / `platform.billing.manage` |
+| `/platform/settings/billing` | `platform.settings.manage` |
+
 ## Conventions for later phases
 - Check on **every** controller action, Livewire action and API endpoint, not only in navigation.
 - Use `tenant.permission:<code>` on routes and `tenant.branch` on routes with a branch parameter; pass the branch to
   `TenantAccessService::can()` in policies for branch-owned records.
 - Navigation items declare an `ability` in `config/navigation.php`; hidden items are still enforced server-side.
 - New permission codes go into `PermissionCatalog` (and `docs/permissions.md`); the seeder adds them.
+- Workspace routes go in the `subscription.active` group unless they are needed to recover from a restriction.
+- Anything counted by a plan limit calls `FeatureAccessService::reserve($tenant, '<code>.limit')` inside its transaction
+  and registers a counter (`registerCounter`); plan-gated features use `feature:<code>` and `enabled()`.
 
 ## Pending
-Subscription and feature checks (`EnsureSubscriptionActive`, `EnsureFeatureEnabled`, plan limits on employees and
-branches) — Phase 04. Owner MFA — Phase 12. Audit log viewer (`audit_logs.view`, `platform.audit.view`) — later phase.
+Owner MFA — Phase 12. Audit log viewer (`audit_logs.view`, `platform.audit.view`) — later phase.

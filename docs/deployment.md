@@ -56,21 +56,42 @@ Never run `migrate:fresh`, `migrate:reset` or `db:wipe` against real data. Take 
 4. Optionally set `TENANCY_INVITATION_TTL_DAYS`, then `php artisan optimize`.
 5. Make sure the queue cron runs: invitation and "added to restaurant" emails are queued.
 
+### Upgrading a Phase 03 installation to Phase 04
+1. Back up the database.
+2. Deploy the code, then run `php artisan migrate --force`. This applies 4 additive migrations, which create the billing tables only. No existing table changes.
+3. Run `php artisan db:seed --class=ProductionSeeder --force`. This seeds the 13 SRS features, the proposed Starter, Business and Premium plans (TZS 20,000 / 50,000 / 100,000), and the four new platform permissions. It is idempotent and never overwrites edited plans.
+4. Run `php artisan mezaplus:billing:backfill --dry-run`, then `php artisan mezaplus:billing:backfill`.
+   - **Required.** Until it runs, existing restaurants have no subscription, which counts as restricted. They are redirected to the subscription page, but no data is lost.
+   - It gives each existing restaurant a trial on `BILLING_DEFAULT_PLAN`, and it is safe to run again.
+5. Set the payment instructions at /platform/settings and review the plans at /platform/plans (they are proposed prices).
+6. Optionally set the `BILLING_*` variables, then run `php artisan optimize`.
+7. Make sure **both** cron entries below run:
+   - the scheduler issues renewal invoices and updates statuses hourly, and sends reminders daily at 08:00;
+   - the reminder and restriction emails are queued.
+
+   Access checks themselves never depend on cron.
+8. To check: `php artisan schedule:list` shows `billing:process-subscriptions` and `billing:send-reminders`.
+   `php artisan mezaplus:billing:process` runs the hourly work at once.
+
+To roll back without real data, run `php artisan migrate:rollback --step=4`. With real billing data, restore the pre-deployment backup instead: invoices and payments are financial records.
+
 ## Cron (cPanel → Cron Jobs, every minute)
 ```
 * * * * * cd /home/USER/mezaplus && php artisan schedule:run >> /dev/null 2>&1
 ```
-Without persistent workers, process the database queue from the scheduler (to be added to `routes/console.php`
-when scheduled jobs arrive) or with a second cron entry:
+The scheduler runs the billing jobs (`routes/console.php`): `ProcessSubscriptionsJob` hourly and
+`SendSubscriptionRemindersJob` daily at 08:00. Both are queued jobs, so the queue must also be processed. Without
+persistent workers, add a second cron entry:
 ```
 * * * * * cd /home/USER/mezaplus && php artisan queue:work database --stop-when-empty --max-time=50 --timeout=40 --tries=3 >> /dev/null 2>&1
 ```
 `retry_after` (config/queue.php, default 90 s) must stay above `--timeout`.
 Queued work so far: the contact-inquiry email, the new-restaurant notification to the support address, and employee
-invitation / "added to restaurant" emails (invitation payloads are encrypted in the `jobs` table).
+invitation / "added to restaurant" emails (invitation payloads are encrypted in the `jobs` table), the billing jobs and
+subscription reminder/restriction emails.
 
 ## Rollback
-Code: redeploy the previous release. Schema: Phase 01–03 migrations can be rolled back with
+Code: redeploy the previous release. Schema: Phase 01–04 migrations can be rolled back with
 `php artisan migrate:rollback --step=N` **only on an environment without real data**; on production restore
 from the pre-deployment backup instead.
 
