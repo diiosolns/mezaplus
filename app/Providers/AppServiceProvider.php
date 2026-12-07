@@ -2,7 +2,9 @@
 
 namespace App\Providers;
 
+use App\DTOs\Restaurant\ReadinessItem;
 use App\Enums\Access\PermissionScope;
+use App\Enums\Menu\MenuItemStatus;
 use App\Http\Middleware\EnsureBranchAccess;
 use App\Http\Middleware\EnsureFeatureEnabled;
 use App\Http\Middleware\EnsurePermission;
@@ -14,12 +16,16 @@ use App\Models\Access\Role;
 use App\Models\Billing\Invoice;
 use App\Models\Billing\Payment;
 use App\Models\Billing\TenantSubscription;
+use App\Models\Menu\Menu;
+use App\Models\Menu\MenuItem;
 use App\Models\Tenancy\Branch;
 use App\Models\Tenancy\EmployeeInvitation;
 use App\Models\Tenancy\TenantMembership;
 use App\Models\User;
 use App\Policies\BranchPolicy;
 use App\Policies\EmployeeInvitationPolicy;
+use App\Policies\MenuItemPolicy;
+use App\Policies\MenuPolicy;
 use App\Policies\RolePolicy;
 use App\Policies\TenantMembershipPolicy;
 use App\Policies\UserPolicy;
@@ -57,6 +63,15 @@ class AppServiceProvider extends ServiceProvider
         $this->app->scoped(FeatureAccessService::class);
         // Later modules add readiness checks per request (Phase 06 menu items).
         $this->app->scoped(PublishReadinessService::class);
+        $this->app->afterResolving(PublishReadinessService::class, function (PublishReadinessService $readiness): void {
+            $readiness->extend(function (): ReadinessItem {
+                $tenant = app(TenantContext::class)->tenantOrFail('check menu items');
+
+                return new ReadinessItem('menu_items', __('Menu has items'),
+                    MenuItem::query()->where('status', MenuItemStatus::Active->value)->exists(), true,
+                    null, route('tenant.menus.index', $tenant));
+            });
+        });
     }
 
     public function boot(): void
@@ -110,6 +125,8 @@ class AppServiceProvider extends ServiceProvider
         Gate::policy(Branch::class, BranchPolicy::class);
         Gate::policy(EmployeeInvitation::class, EmployeeInvitationPolicy::class);
         Gate::policy(User::class, UserPolicy::class);
+        Gate::policy(Menu::class, MenuPolicy::class);
+        Gate::policy(MenuItem::class, MenuItemPolicy::class);
 
         Gate::before(function (User $user, string $ability): ?bool {
             return match (PermissionCatalog::scopeOf($ability)) {

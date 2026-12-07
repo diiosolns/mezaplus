@@ -3,11 +3,13 @@
 namespace App\Services\Billing;
 
 use App\Enums\Billing\SubscriptionStatus;
+use App\Enums\Menu\MenuItemStatus;
 use App\Enums\Tenancy\BranchStatus;
 use App\Enums\Tenancy\MembershipStatus;
 use App\Exceptions\Billing\QuotaExceeded;
 use App\Exceptions\Billing\SubscriptionRestricted;
 use App\Models\Billing\PlanFeature;
+use App\Models\Menu\MenuItem;
 use App\Models\Tenancy\Branch;
 use App\Models\Tenancy\EmployeeInvitation;
 use App\Models\Tenancy\Tenant;
@@ -44,6 +46,10 @@ class FeatureAccessService
         $this->registerCounter('employees.limit', fn (Tenant $t): int => TenantMembership::acrossTenants()
             ->where('tenant_id', $t->id)->where('is_owner', false)->where('status', MembershipStatus::Active->value)->count()
             + EmployeeInvitation::acrossTenants()->where('tenant_id', $t->id)->whereNotNull('pending_email')->count());
+
+        // Menu items that are not archived (Phase 06, ADR-0016); variants and options are free.
+        $this->registerCounter('menu_items.limit', fn (Tenant $t): int => MenuItem::acrossTenants()
+            ->where('tenant_id', $t->id)->where('status', '!=', MenuItemStatus::Archived->value)->count());
     }
 
     /** @param  Closure(Tenant): int  $counter  current usage of a *.limit feature */

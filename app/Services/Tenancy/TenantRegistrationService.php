@@ -22,6 +22,7 @@ use App\Models\Tenancy\TenantSetting;
 use App\Models\User;
 use App\Services\Audit\AuditService;
 use App\Services\Billing\SubscriptionService;
+use App\Services\Menu\DietaryTagService;
 use App\Support\Access\PermissionCatalog;
 use App\Support\Tenancy\TenantSlug;
 use App\Support\TenantContext;
@@ -50,6 +51,7 @@ class TenantRegistrationService
         private readonly TenantContext $context,
         private readonly AuditService $audit,
         private readonly SubscriptionService $subscriptions,
+        private readonly DietaryTagService $dietaryTags,
     ) {}
 
     public function register(TenantRegistrationData $data, ?User $actor = null): TenantRegistrationResult
@@ -113,6 +115,9 @@ class TenantRegistrationService
             $profile = new RestaurantProfile;
             $profile->forceFill(['display_name' => $tenant->name])->save();
             (new RestaurantBranding)->save();
+
+            // Default dietary tags for menu items (Phase 06, ADR-0016).
+            $this->dietaryTags->ensureDefaults();
 
             // Billing (ADR-0014): trial on the chosen plan, or a paid period with its first
             // invoice when the platform starts the restaurant as active-paid.
