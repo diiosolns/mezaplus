@@ -27,12 +27,23 @@ class SecurityBoundaryTest extends TestCase
         $this->assertMatchesRegularExpression('/^[0-9a-f-]{36}$/', (string) $id);
     }
 
-    public function test_no_customer_routes_exist_and_tenant_routes_require_sign_in(): void
+    public function test_customer_routes_are_the_known_read_only_set_and_tenant_routes_require_sign_in(): void
     {
-        $names = collect(Route::getRoutes()->getRoutesByName())->keys();
+        $routes = collect(Route::getRoutes()->getRoutes())->filter(fn ($r) => str_starts_with((string) $r->getName(), 'customer.'));
 
-        // The public portal arrives in Phase 07: draft menus must never be reachable publicly.
-        $this->assertEmpty($names->filter(fn (string $n) => str_starts_with($n, 'customer.')));
+        // Phase 07 (ADR-0017): the public portal is read-only, sessionless and rate limited.
+        $this->assertEqualsCanonicalizing(
+            ['customer.qr', 'customer.restaurant', 'customer.menus', 'customer.menu', 'customer.item', 'customer.media'],
+            $routes->map->getName()->values()->all(),
+        );
+        foreach ($routes as $route) {
+            $this->assertSame(['GET', 'HEAD'], $route->methods(), $route->getName());
+            $middleware = $route->gatherMiddleware();
+            $this->assertContains('portal', $middleware, $route->getName());
+            $this->assertNotContains('web', $middleware, $route->getName());
+            $this->assertTrue(collect($middleware)->contains(fn ($m) => str_starts_with((string) $m, 'throttle:')), $route->getName().' is not rate limited');
+        }
+
         $this->get('/app/any-restaurant/dashboard')->assertRedirect(route('login'));
         $this->get('/r/any-restaurant')->assertNotFound();
         $this->get('/q/sometoken')->assertNotFound();
