@@ -120,6 +120,10 @@ class BranchService
                 throw new BranchProtected(__('This branch has tables. Deactivate it instead, or delete its tables first.'));
             }
 
+            if (DB::table('qr_codes')->where('branch_id', $locked->id)->lockForUpdate()->exists()) {
+                throw new BranchProtected(__('This branch has QR codes. Deactivate the branch instead: printed codes must keep working or show a clear message.'));
+            }
+
             $this->audit->record('branch.deleted', $locked, ['name' => $locked->name, 'slug' => $locked->slug], actor: $actor);
             $locked->delete();
         });

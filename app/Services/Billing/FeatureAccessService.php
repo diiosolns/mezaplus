@@ -4,12 +4,14 @@ namespace App\Services\Billing;
 
 use App\Enums\Billing\SubscriptionStatus;
 use App\Enums\Menu\MenuItemStatus;
+use App\Enums\Qr\QrCodeStatus;
 use App\Enums\Tenancy\BranchStatus;
 use App\Enums\Tenancy\MembershipStatus;
 use App\Exceptions\Billing\QuotaExceeded;
 use App\Exceptions\Billing\SubscriptionRestricted;
 use App\Models\Billing\PlanFeature;
 use App\Models\Menu\MenuItem;
+use App\Models\Qr\QrCode;
 use App\Models\Tenancy\Branch;
 use App\Models\Tenancy\EmployeeInvitation;
 use App\Models\Tenancy\Tenant;
@@ -50,6 +52,10 @@ class FeatureAccessService
         // Menu items that are not archived (Phase 06, ADR-0016); variants and options are free.
         $this->registerCounter('menu_items.limit', fn (Tenant $t): int => MenuItem::acrossTenants()
             ->where('tenant_id', $t->id)->where('status', '!=', MenuItemStatus::Archived->value)->count());
+
+        // Active QR codes (Phase 07, ADR-0017); deactivated codes free a place.
+        $this->registerCounter('qr_codes.limit', fn (Tenant $t): int => QrCode::acrossTenants()
+            ->where('tenant_id', $t->id)->where('status', QrCodeStatus::Active->value)->count());
     }
 
     /** @param  Closure(Tenant): int  $counter  current usage of a *.limit feature */
