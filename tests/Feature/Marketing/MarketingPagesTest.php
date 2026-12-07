@@ -18,7 +18,7 @@ class MarketingPagesTest extends TestCase
         return [
             'home' => ['/', 'Your menu, offers and loyalty'],
             'features' => ['/features', 'none are available to restaurants yet'],
-            'pricing' => ['/pricing', 'Indicative pricing.'],
+            'pricing' => ['/pricing', 'Proposed pricing.'],
             'demo' => ['/demo', 'Request a demo'],
             'faq' => ['/faq', 'Frequently asked questions'],
             'contact' => ['/contact', 'Contact us'],
@@ -52,7 +52,7 @@ class MarketingPagesTest extends TestCase
             ->assertSee('TZS 20,000')
             ->assertSee('TZS 50,000')
             ->assertSee('TZS 100,000')
-            ->assertSee('Subscriptions cannot be purchased yet')
+            ->assertSee('online card payment is not available yet')
             ->assertDontSee('Buy now');
     }
 
