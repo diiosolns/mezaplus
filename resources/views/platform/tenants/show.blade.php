@@ -64,6 +64,22 @@
             </div>
         </div>
 
+        <div class="card mt-3">
+            <div class="card-header"><h2 class="card-title">{{ __('Subscription') }}</h2></div>
+            <div class="card-body">
+                @if ($subscription)
+                    @php $subStatus = app(\App\Services\Billing\SubscriptionService::class)->effectiveStatus($subscription); @endphp
+                    <div>{{ $subscription->plan->name }} <span class="badge {{ $subStatus->badgeClass() }} ms-1">{{ $subStatus->label() }}</span></div>
+                    <div class="text-secondary small">{{ __('Period ends') }}: {{ \App\Support\DisplayTime::format($subscription->ends_at, 'd M Y') }}</div>
+                    @can('platform.billing.view')
+                        <a class="btn btn-sm btn-outline-primary mt-2" href="{{ route('platform.subscriptions.show', ['billingSubscription' => $subscription->public_id]) }}">{{ __('Open subscription') }}</a>
+                    @endcan
+                @else
+                    <p class="text-secondary mb-0">{{ __('No subscription. Run the billing backfill command.') }}</p>
+                @endif
+            </div>
+        </div>
+
         @if ($canChangeStatus && $transitions !== [])
             <div class="card mt-3">
                 <div class="card-header"><h2 class="card-title">{{ __('Change status') }}</h2></div>

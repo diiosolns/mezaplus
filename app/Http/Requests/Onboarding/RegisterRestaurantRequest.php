@@ -36,6 +36,7 @@ class RegisterRestaurantRequest extends FormRequest
             'restaurant_name' => ['required', 'string', 'min:2', 'max:150'],
             'slug' => TenantSlug::rules(),
             'business_type' => ['required', Rule::in((array) config('tenancy.business_types'))],
+            'plan' => ['nullable', 'string', Rule::exists('subscription_plans', 'code')->where('status', 'active')->where('is_public', true)],
             'accept_terms' => ['accepted'],
             // Honeypot: real people leave it empty.
             'website' => ['nullable', 'max:0'],
@@ -75,6 +76,7 @@ class RegisterRestaurantRequest extends FormRequest
             'owner_email' => __('email address'),
             'owner_phone' => __('phone number'),
             'business_type' => __('business type'),
+            'plan' => __('plan'),
         ];
     }
 

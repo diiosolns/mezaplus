@@ -2,7 +2,8 @@
 
 /*
 | Indicative plans from SRS §11.3. Shown on the pricing page labelled as indicative
-| (unvalidated proposals); the billing engine and enforced limits arrive in Phase 04.
+| (unvalidated proposals). Since Phase 04 the pricing page reads the live billing catalogue;
+| these values are only the fallback before it is seeded (config/features.php seeds it).
 | null = unlimited. Amounts are DECIMAL strings in TZS.
 */
 

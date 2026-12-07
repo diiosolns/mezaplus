@@ -10,8 +10,8 @@
 <div class="container-xl py-5">
     <h1 class="h1 text-center">{{ __('Pricing') }}</h1>
     <div class="alert alert-warning mx-auto" style="max-width: 48rem" role="note">
-        <strong>{{ __('Indicative pricing.') }}</strong>
-        {{ __('These plans are proposals for our pilot and may change before launch. Subscriptions cannot be purchased yet; pilot terms are available on request.') }}
+        <strong>{{ __('Proposed pricing.') }}</strong>
+        {{ __('Prices are in TZS per month and may change before launch. Every plan starts with a free trial. Payment is by bank transfer or mobile money; online card payment is not available yet.') }}
     </div>
     <div class="row row-cards justify-content-center">
         @foreach ($plans as $plan)

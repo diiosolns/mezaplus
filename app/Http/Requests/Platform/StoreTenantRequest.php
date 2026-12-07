@@ -38,6 +38,8 @@ class StoreTenantRequest extends FormRequest
             'slug' => TenantSlug::rules(),
             'business_type' => ['required', Rule::in((array) config('tenancy.business_types'))],
             'locale' => ['required', Rule::in(Locales::codes())],
+            'plan' => ['nullable', 'string', Rule::exists('subscription_plans', 'code')->where('status', 'active')],
+            'subscription_start' => ['nullable', Rule::in(['trial', 'paid'])],
             'owner_email' => ['required', 'string', 'email', 'max:191'],
             'owner_name' => [Rule::requiredIf(fn () => ! $this->ownerExists()), 'nullable', 'string', 'max:120'],
         ];

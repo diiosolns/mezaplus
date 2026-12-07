@@ -2,6 +2,7 @@
 
 namespace App\Support\Navigation;
 
+use App\Services\Billing\FeatureAccessService;
 use App\Support\TenantContext;
 use Illuminate\Support\Facades\Gate;
 use Illuminate\Support\Facades\Route;
@@ -10,7 +11,8 @@ final class NavigationBuilder
 {
     /**
      * Items for an area (config/navigation.php). An item is listed only when its route
-     * exists and the user passes its ability. `tenant.*` routes are built for the tenant
+     * exists, the user passes its ability and, for a
+     * `feature` item, the restaurant's plan includes the feature. `tenant.*` routes are built for the tenant
      * in context and are skipped when there is none.
      *
      * @return list<array{label: string, url: string, icon: string, active: bool}>
@@ -35,11 +37,15 @@ final class NavigationBuilder
                 continue;
             }
 
+            if (isset($item['feature']) && ($tenant === null || ! app(FeatureAccessService::class)->enabled($tenant, $item['feature']))) {
+                continue;
+            }
+
             $items[] = [
                 'label' => __($item['label']),
                 'url' => $isTenantRoute ? route($item['route'], ['tenant' => $tenant]) : route($item['route']),
                 'icon' => $item['icon'] ?? 'ti-point',
-                'active' => request()->routeIs($item['active'] ?? $item['route']),
+                'active' => request()->routeIs(...(array) ($item['active'] ?? $item['route'])),
             ];
         }
 

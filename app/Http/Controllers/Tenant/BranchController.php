@@ -4,6 +4,8 @@ namespace App\Http\Controllers\Tenant;
 
 use App\Enums\Tenancy\BranchStatus;
 use App\Exceptions\Access\BranchProtected;
+use App\Exceptions\Billing\QuotaExceeded;
+use App\Exceptions\Billing\SubscriptionRestricted;
 use App\Http\Controllers\Controller;
 use App\Http\Requests\Tenant\StoreBranchRequest;
 use App\Models\Tenancy\Branch;
@@ -52,7 +54,11 @@ class BranchController extends Controller
 
     public function store(StoreBranchRequest $request): RedirectResponse
     {
-        $this->branches->create($request->validated(), $request->user());
+        try {
+            $this->branches->create($request->validated(), $request->user());
+        } catch (QuotaExceeded|SubscriptionRestricted $e) {
+            return back()->withInput()->with('error', $e->getMessage());
+        }
 
         return redirect()->route('tenant.branches.index', $this->context->tenantOrFail())->with('status', __('Branch created.'));
     }
@@ -83,7 +89,7 @@ class BranchController extends Controller
 
         try {
             $this->branches->setStatus($branch, $status, $request->user());
-        } catch (BranchProtected $e) {
+        } catch (BranchProtected|QuotaExceeded|SubscriptionRestricted $e) {
             return back()->with('error', $e->getMessage());
         }
 

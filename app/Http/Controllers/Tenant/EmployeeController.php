@@ -5,6 +5,8 @@ namespace App\Http\Controllers\Tenant;
 use App\Enums\Access\BranchScope;
 use App\Exceptions\Access\AlreadyMember;
 use App\Exceptions\Access\OwnershipProtected;
+use App\Exceptions\Billing\QuotaExceeded;
+use App\Exceptions\Billing\SubscriptionRestricted;
 use App\Http\Controllers\Controller;
 use App\Http\Requests\Tenant\StoreEmployeeRequest;
 use App\Http\Requests\Tenant\TransferOwnershipRequest;
@@ -69,6 +71,8 @@ class EmployeeController extends Controller
             $this->employees->invite($request->toData(), $request->user());
         } catch (AlreadyMember $e) {
             throw ValidationException::withMessages(['email' => $e->getMessage()]);
+        } catch (QuotaExceeded|SubscriptionRestricted $e) {
+            return back()->withInput()->with('error', $e->getMessage());
         }
 
         return redirect()->route('tenant.employees.index', $tenant)
@@ -152,7 +156,7 @@ class EmployeeController extends Controller
     {
         try {
             $action();
-        } catch (OwnershipProtected|AlreadyMember $e) {
+        } catch (OwnershipProtected|AlreadyMember|QuotaExceeded|SubscriptionRestricted $e) {
             throw ValidationException::withMessages([$field => $e->getMessage()]);
         }
     }
