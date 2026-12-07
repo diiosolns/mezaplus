@@ -12,6 +12,7 @@ use App\Http\Middleware\ResolveTenant;
 use App\Http\Middleware\SecurityHeaders;
 use App\Http\Middleware\SetLocale;
 use App\Http\Middleware\TrackRequestContext;
+use Illuminate\Cookie\Middleware\AddQueuedCookiesToResponse;
 use Illuminate\Foundation\Application;
 use Illuminate\Foundation\Configuration\Exceptions;
 use Illuminate\Foundation\Configuration\Middleware;
@@ -34,13 +35,19 @@ return Application::configure(basePath: dirname(__DIR__))
                 ->prefix('app/{tenant}')
                 ->name('tenant.')
                 ->group(base_path('routes/tenant.php'));
-            Route::middleware('web')->group(base_path('routes/customer.php'));
+            Route::middleware('portal')->group(base_path('routes/customer.php'));
         },
     )
     ->withMiddleware(function (Middleware $middleware): void {
         $middleware->prepend(TrackRequestContext::class);
         $middleware->append(SecurityHeaders::class);
         $middleware->web(append: [SetLocale::class]);
+        // Public customer portal (ADR-0017 §10): no session or CSRF; cookies are plain
+        // (random visitor id, language code) and validated on read.
+        $middleware->group('portal', [
+            AddQueuedCookiesToResponse::class,
+            SubstituteBindings::class,
+        ]);
 
         $middleware->alias([
             'active' => EnsureUserIsActive::class,

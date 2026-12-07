@@ -32,12 +32,12 @@
         <div class="collapse navbar-collapse" id="workspace-nav">
             <div class="navbar">
                 <div class="container-xl">
-                    <ul class="navbar-nav">
+                    <ul class="navbar-nav flex-md-wrap">
                         @foreach ($navigation as $item)
                             <li class="nav-item @if ($item['active']) active @endif">
                                 <a class="nav-link" href="{{ $item['url'] }}" @if ($item['active']) aria-current="page" @endif>
                                     <span class="nav-link-icon"><i class="ti {{ $item['icon'] }}" aria-hidden="true"></i></span>
-                                    <span class="nav-link-title">{{ $item['label'] }}</span>
+                                    <span class="nav-link-title text-nowrap">{{ $item['label'] }}</span>
                                 </a>
                             </li>
                         @endforeach

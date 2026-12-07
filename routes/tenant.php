@@ -12,6 +12,7 @@ use App\Http\Controllers\Tenant\Menu\MenuCategoryImageController;
 use App\Http\Controllers\Tenant\Menu\MenuController;
 use App\Http\Controllers\Tenant\Menu\MenuItemController;
 use App\Http\Controllers\Tenant\Menu\ModifierGroupController;
+use App\Http\Controllers\Tenant\Qr\QrCodeController;
 use App\Http\Controllers\Tenant\RestaurantSettingsController;
 use App\Http\Controllers\Tenant\RoleController;
 use App\Http\Controllers\Tenant\SetupController;
@@ -146,4 +147,14 @@ Route::middleware(['tenant.active', 'subscription.active'])->group(function (): 
     Route::delete('/modifier-groups/{group}', [ModifierGroupController::class, 'destroy'])->middleware('tenant.permission:menus.update')->name('modifier-groups.destroy');
     Route::post('/dietary-tags', [DietaryTagController::class, 'store'])->middleware('tenant.permission:menus.update')->name('dietary-tags.store');
     Route::delete('/dietary-tags/{tag}', [DietaryTagController::class, 'destroy'])->middleware('tenant.permission:menus.update')->name('dietary-tags.destroy');
+
+    // QR codes (SRS §09.2, ADR-0017). Branch scope per code through QrCodePolicy; codes are
+    // deactivated, never deleted. Downloads are files built on request (nothing stored).
+    Route::get('/qr-codes', [QrCodeController::class, 'index'])->middleware('tenant.permission:qr_codes.view')->name('qr-codes.index');
+    Route::get('/qr-codes/create', [QrCodeController::class, 'create'])->middleware('tenant.permission:qr_codes.create')->name('qr-codes.create');
+    Route::post('/qr-codes/tables', [QrCodeController::class, 'tables'])->middleware('tenant.permission:qr_codes.create')->name('qr-codes.tables');
+    Route::get('/qr-codes/{qr}/edit', [QrCodeController::class, 'edit'])->middleware('tenant.permission:qr_codes.update')->name('qr-codes.edit');
+    Route::get('/qr-codes/{qr}/download', [QrCodeController::class, 'download'])->middleware(['tenant.permission:qr_codes.download', 'throttle:downloads'])->name('qr-codes.download');
+    Route::patch('/qr-codes/{qr}/status', [QrCodeController::class, 'status'])->middleware('tenant.permission:qr_codes.deactivate')->name('qr-codes.status');
+    Route::get('/branches/{branch}/qr-sheet', [QrCodeController::class, 'sheet'])->middleware(['tenant.permission:qr_codes.download', 'tenant.branch', 'throttle:downloads'])->name('qr-codes.sheet');
 });
