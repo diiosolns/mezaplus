@@ -10,7 +10,7 @@
                         <div class="form-label">{{ __('Opens') }}</div>
                         <div>
                             <span class="badge bg-blue-lt">{{ $existing->type->label() }}</span>
-                            {{ $existing->branch?->name }}@if ($existing->table) · {{ __('Table :number', ['number' => $existing->table->table_number]) }}@endif
+                            {{ $existing->campaign?->name }}{{ $existing->branch?->name }}@if ($existing->table) · {{ __('Table :number', ['number' => $existing->table->table_number]) }}@endif
                         </div>
                         <div class="form-hint">{{ __('Where a printed code leads cannot change. To point somewhere else, deactivate this code and create a new one.') }}</div>
                     </div>
@@ -20,10 +20,12 @@
                         <div class="form-selectgroup form-selectgroup-boxes d-flex flex-column flex-sm-row gap-2">
                             @foreach ($types as $option)
                                 <label class="form-selectgroup-item flex-fill">
-                                    <input type="radio" wire:model.live="type" value="{{ $option->value }}" class="form-selectgroup-input" @disabled(! $option->isEnabled())>
+                                    @php($unavailable = ! $option->isEnabled() || ($option === \App\Enums\Qr\QrCodeType::Campaign && $campaigns->isEmpty()))
+                                    <input type="radio" wire:model.live="type" value="{{ $option->value }}" class="form-selectgroup-input" @disabled($unavailable)>
                                     <span class="form-selectgroup-label d-flex flex-column p-2 text-start">
                                         <span class="fw-medium">{{ $option->label() }}</span>
-                                        @unless ($option->isEnabled())<span class="small text-secondary">{{ __('Coming later') }}</span>@endunless
+                                        @if (! $option->isEnabled())<span class="small text-secondary">{{ __('Coming later') }}</span>
+                                        @elseif ($unavailable)<span class="small text-secondary">{{ __('No offers yet') }}</span>@endif
                                     </span>
                                 </label>
                             @endforeach
@@ -33,10 +35,24 @@
                             @switch($type)
                                 @case('restaurant') {{ __('Opens your restaurant page; customers choose a branch if you have several.') }} @break
                                 @case('branch') {{ __('Opens the menus offered at this branch, with its prices.') }} @break
+                                @case('campaign') {{ __('Opens the offer while it runs; before and after, it opens your menu.') }} @break
                                 @default {{ __('For a table: opens the branch menus and records scans per table.') }}
                             @endswitch
                         </div>
                     </fieldset>
+
+                    @if ($type === 'campaign')
+                        <div class="mb-3">
+                            <label class="form-label required" for="qr-campaign">{{ __('Offer') }}</label>
+                            <select id="qr-campaign" wire:model.live="campaign" class="form-select @error('campaign') is-invalid @enderror">
+                                <option value="">{{ __('Choose…') }}</option>
+                                @foreach ($campaigns as $option)
+                                    <option value="{{ $option->public_id }}">{{ $option->name }} · {{ $option->status->label() }}</option>
+                                @endforeach
+                            </select>
+                            @error('campaign')<div class="invalid-feedback">{{ $message }}</div>@enderror
+                        </div>
+                    @endif
 
                     @if (in_array($type, ['branch', 'table'], true))
                         <div class="row g-2 mb-3">

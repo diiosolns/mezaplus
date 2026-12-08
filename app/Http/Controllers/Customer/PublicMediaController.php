@@ -2,10 +2,12 @@
 
 namespace App\Http\Controllers\Customer;
 
+use App\Enums\Campaign\CampaignStatus;
 use App\Enums\Menu\CategoryStatus;
 use App\Enums\Menu\MenuItemStatus;
 use App\Enums\Restaurant\MediaPurpose;
 use App\Http\Controllers\Controller;
+use App\Models\Campaign\Campaign;
 use App\Models\Media\MediaAsset;
 use App\Models\Menu\MenuCategory;
 use App\Models\Menu\MenuItem;
@@ -68,6 +70,9 @@ class PublicMediaController extends Controller
                 ->whereIn('menu_item_id', MenuItem::query()->select('id')->where('status', MenuItemStatus::Active->value))->exists(),
             MediaPurpose::Category => MenuCategory::query()->where('image_id', $asset->id)
                 ->where('status', CategoryStatus::Active->value)->exists(),
+            // Offer banners while the offer is published (ADR-0018 §17).
+            MediaPurpose::CampaignBanner => Campaign::query()->where('banner_id', $asset->id)
+                ->whereIn('status', [CampaignStatus::Scheduled->value, CampaignStatus::Active->value])->exists(),
         };
     }
 

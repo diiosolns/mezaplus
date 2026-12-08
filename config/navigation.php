@@ -31,6 +31,8 @@ return [
         ['label' => 'Menus', 'route' => 'tenant.menus.index', 'icon' => 'ti-tools-kitchen-2', 'ability' => 'menus.view', 'active' => 'tenant.menus.*'],
         ['label' => 'Menu items', 'route' => 'tenant.menu-items.index', 'icon' => 'ti-bowl', 'ability' => 'menus.view', 'active' => ['tenant.menu-items.*', 'tenant.modifier-groups.*']],
         ['label' => 'Availability', 'route' => 'tenant.menu-availability', 'icon' => 'ti-toggle-right', 'ability' => 'menus.update', 'active' => 'tenant.menu-availability'],
+        ['label' => 'Campaigns', 'route' => 'tenant.campaigns.index', 'icon' => 'ti-speakerphone', 'ability' => 'campaigns.view', 'feature' => 'campaigns.enabled', 'active' => 'tenant.campaigns.*'],
+        ['label' => 'Vouchers', 'route' => 'tenant.coupons.index', 'icon' => 'ti-ticket', 'ability' => 'coupons.view', 'active' => 'tenant.coupons.*'],
         ['label' => 'QR codes', 'route' => 'tenant.qr-codes.index', 'icon' => 'ti-qrcode', 'ability' => 'qr_codes.view', 'active' => 'tenant.qr-codes.*'],
         ['label' => 'Branches', 'route' => 'tenant.branches.index', 'icon' => 'ti-map-pin', 'ability' => 'branches.view', 'active' => 'tenant.branches.*'],
         ['label' => 'Branding', 'route' => 'tenant.branding.edit', 'icon' => 'ti-palette', 'ability' => 'branding.manage', 'active' => 'tenant.branding.*'],

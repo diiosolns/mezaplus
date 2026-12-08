@@ -51,6 +51,17 @@
         </nav>
     </div>
 </header>
+@if (($offerCount ?? 0) > 0 && ! request()->routeIs('customer.offers*', 'customer.voucher*'))
+    <div class="bg-yellow-lt">
+        <div class="container container-tight py-2">
+            <a href="{{ route('customer.offers', ['restaurant' => $tenant->slug] + $query) }}" class="d-flex align-items-center gap-2 text-reset fw-medium">
+                <i class="ti ti-gift" aria-hidden="true"></i>
+                <span class="me-auto">{{ trans_choice(':count offer available today|:count offers available today', $offerCount) }}</span>
+                <i class="ti ti-chevron-right" aria-hidden="true"></i>
+            </a>
+        </div>
+    </div>
+@endif
 <main id="main" class="container container-tight py-3" tabindex="-1">
     @yield('content')
 </main>
