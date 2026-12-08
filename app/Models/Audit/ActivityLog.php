@@ -2,7 +2,9 @@
 
 namespace App\Models\Audit;
 
+use App\Models\User;
 use Illuminate\Database\Eloquent\Model;
+use Illuminate\Database\Eloquent\Relations\BelongsTo;
 use Illuminate\Support\Carbon;
 use LogicException;
 
@@ -32,6 +34,12 @@ class ActivityLog extends Model
             'metadata' => 'array',
             'occurred_at' => 'datetime',
         ];
+    }
+
+    /** The user who acted (only meaningful when actor_type is "user"). */
+    public function actor(): BelongsTo
+    {
+        return $this->belongsTo(User::class, 'actor_id');
     }
 
     protected static function booted(): void

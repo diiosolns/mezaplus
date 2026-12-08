@@ -42,6 +42,12 @@ final class PermissionCatalog
             'platform.billing.manage' => ['Record and confirm payments, issue and void invoices, change subscriptions', 'billing'],
             'platform.settings.manage' => ['Manage platform settings', 'settings'],
             'platform.audit.view' => ['View platform audit logs', 'audit'],
+            'platform.analytics.view' => ['View platform analytics', 'analytics'],
+            'platform.announcements.manage' => ['Create, publish and archive announcements', 'announcements'],
+            'platform.support.view' => ['View support tickets', 'support'],
+            'platform.support.manage' => ['Reply to, assign and close support tickets', 'support'],
+            'platform.health.view' => ['View scheduled tasks, queue and failed jobs', 'health'],
+            'platform.jobs.manage' => ['Retry and delete failed jobs', 'health'],
         ];
     }
 
@@ -96,10 +102,13 @@ final class PermissionCatalog
                 'platform.access', 'platform.tenants.view', 'platform.tenants.create', 'platform.tenants.status',
                 'platform.users.view', 'platform.users.manage', 'platform.audit.view',
                 'platform.plans.view', 'platform.billing.view', 'platform.billing.manage',
+                'platform.analytics.view', 'platform.announcements.manage', 'platform.support.view',
+                'platform.support.manage', 'platform.health.view',
             ]],
             'support' => ['name' => 'Support', 'permissions' => [
                 'platform.access', 'platform.tenants.view', 'platform.users.view', 'platform.audit.view',
-                'platform.plans.view', 'platform.billing.view',
+                'platform.plans.view', 'platform.billing.view', 'platform.support.view', 'platform.support.manage',
+                'platform.health.view',
             ]],
         ];
     }

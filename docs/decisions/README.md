@@ -22,5 +22,6 @@
 | [0018](ADR-0018-promotional-campaigns-coupons-and-redemption.md) | Promotional campaigns, coupons and redemption | Accepted (owner approved) |
 | [0019](ADR-0019-customer-identity-verification-and-visits.md) | Customer identity, verification and verified visits | Accepted (owner approved) |
 | [0020](ADR-0020-loyalty-points-stamps-and-rewards.md) | Loyalty points, visit stamps and rewards | Accepted (owner approved) |
+| [0021](ADR-0021-analytics-feedback-and-platform-operations.md) | Analytics, feedback and platform operations | Accepted (owner approved) |
 
 Format: Context · Decision · Consequences. Deviations from the SRS require owner approval.
