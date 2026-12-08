@@ -236,6 +236,22 @@ redeemable while restricted, ADR-0018 §13); the service checks `coupons.enabled
 | POST | `/coupons/redeem` | `tenant.coupons.redeem` | `coupons.redeem`, `throttle:coupon-check`; `code`, `branch`, `receipt`, `amount`, `items[public_id]=qty`, `Idempotency-Key` header or `idempotency_key`; JSON 201 (new), 200 (replay), 403, 404, 409 (used, conflict, quota, stacking), 422 |
 | POST | `/coupons/redemptions/{redemption}/reverse` | `tenant.coupons.reverse` | `coupons.reverse`; `reason` 5–255 characters; within 7 days |
 
+Phase 09 customer routes (ADR-0019) sit in the `tenant.active` group **without** `subscription.active` (data rights
+must keep working while restricted); `/visits` is inside `subscription.active`. `{customer}` and `{visit}` are ULID
+`public_id`s bound inside the tenant. `CustomerPolicy` repeats the permission checks.
+
+| Method | URI (after `/app/{tenant}`) | Name | Route middleware / notes |
+|---|---|---|---|
+| GET | `/customers` | `tenant.customers.index` | `customers.view`; Livewire `CustomerTable` (search by exact phone or email, or name prefix; status filter); contacts masked without `customers.manage` |
+| GET | `/customers/{customer}` | `tenant.customers.show` | `customers.view`; details, consent history, vouchers, visits at the member's branches |
+| PATCH | `/customers/{customer}` | `tenant.customers.update` | `customers.manage`; `name`, `birth_month`, `birth_day` |
+| POST | `/customers/{customer}/block` | `tenant.customers.block` | `customers.manage`; ends the customer's sessions |
+| POST | `/customers/{customer}/unblock` | `tenant.customers.unblock` | `customers.manage` |
+| POST | `/customers/{customer}/erase` | `tenant.customers.erase` | `customers.manage`; `confirm=1`; empties the personal fields for good |
+| GET | `/customers/{customer}/export` | `tenant.customers.export` | `customers.export`, `throttle:downloads`; JSON download, audited |
+| GET | `/visits` | `tenant.visits.index` | `visits.record`; Livewire `VisitRecorder` (visit code, receipt, amount; `throttle` 30 look-ups/min per user) and recent visits of the member's branches |
+| POST | `/visits/{visit}/reverse` | `tenant.visits.reverse` | `customers.manage`; `reason` 5–255 characters; within 7 days |
+
 Reactivating an employee or branch, inviting, adding, creating or reactivating a QR code, creating, duplicating or restoring a menu item, and publishing or resuming a campaign are quota-checked (`FeatureAccessService::reserve()`), so they
 are refused while restricted or over the plan limit, with an explanatory message. Feature-gated module routes added later
 use `feature:<code>` (403 when the plan lacks it).
@@ -249,9 +265,11 @@ status. Further §09.2 routes arrive with their modules (Phases 03–11).
 | GET | `{fallback}` | 404 through the web stack (localized, themed error page) |
 
 ## Customer portal (SRS §09.3, `routes/customer.php`, middleware group `portal`)
-Anonymous. The `portal` group has only queued cookies and route bindings: **no session, no CSRF token, no Livewire**
-(ADR-0017 §10). Every route is GET except the offer claim, which is protected by a signed single-use form token bound
-to a nonce cookie, an Origin/Referer check and its own rate limit (ADR-0018 §8). `{restaurant}` is the slug (`[a-z0-9-]{1,50}`); `{menu}`, `{item}`, `{media}` are ULID
+Anonymous by default. The `portal` group has only queued cookies and route bindings: **no session, no CSRF token, no
+Livewire** (ADR-0017 §10). Every `/r/{restaurant}` route also runs `customer.session` (`ResolveCustomerSession`),
+which finds the signed-in customer of this restaurant from the `mezaplus_customer` cookie (ADR-0019 §5). POSTs (the
+offer claim and the account forms) are protected by a signed single-use form token bound to a nonce cookie, an
+Origin/Referer check and their own rate limits (ADR-0018 §8, ADR-0019 §5). `{restaurant}` is the slug (`[a-z0-9-]{1,50}`); `{menu}`, `{item}`, `{media}` are ULID
 `public_id`s looked up inside that restaurant. `?branch={slug}` picks the branch, `?lang=en|sw` the language (kept in
 the `mezaplus_lang` cookie).
 
@@ -267,8 +285,17 @@ the `mezaplus_lang` cookie).
 | GET | `/r/{restaurant}/offers/{campaign}` | `customer.offers.show` | `throttle:portal` | Offer page with the claim form (sets the `mezaplus_claim` nonce cookie); records `offer_view`; `no-store` |
 | POST | `/r/{restaurant}/offers/{campaign}/claim` | `customer.offers.claim` | `throttle:portal`, `throttle:offer-claim` (10/min) | Foreign origin 403; bad, reused or expired token 419; quota/schedule/branch 409; success 303 to the voucher page and the `mezaplus_vouchers` cookie |
 | GET | `/r/{restaurant}/voucher/{voucher}?t={token}` | `customer.voucher` | `throttle:portal` | The holder's private page; 404 without the right token; code shown only while usable; `no-store`, `no-referrer`, `noindex`; reachable while the menu is hidden by a restricted plan |
-| GET | `/r/{restaurant}/vouchers` | `customer.vouchers` | `throttle:portal` | This browser's vouchers (from the cookie); `no-store` |
+| GET | `/r/{restaurant}/vouchers` | `customer.vouchers` | `throttle:portal` | This browser's vouchers (from the cookie) and, when signed in, the customer's vouchers; `no-store` |
+| GET | `/r/{restaurant}/account` | `customer.account` | `throttle:portal` | Signed out: sign-in form (sets `mezaplus_form`); signed in: *My account* (visit code, vouchers, details, personal offers, visits, data). `?return=` back to an offer; `no-store`; reachable while restricted |
+| POST | `/r/{restaurant}/customer/verify/request` | `customer.verify.request` | `throttle:customer-verify-request` (10/hour per IP) | `channel` (`email`/`sms`), `address`; generic 303 to the code page and the `mezaplus_verify` cookie; 422 bad address, 429 too soon or too many |
+| GET | `/r/{restaurant}/customer/verify` | `customer.verify` | `throttle:portal` | Code form (needs the `mezaplus_verify` cookie, else back to the account page) |
+| POST | `/r/{restaurant}/customer/verify/confirm` | `customer.verify.confirm` | `throttle:customer-verify-confirm` (20/hour per IP) | `code`, `privacy` (required), `marketing`, `name`; success 303 to `return` or the account and the `mezaplus_customer` session cookie; 422 wrong, expired or used code |
+| POST | `/r/{restaurant}/customer/profile` | `customer.profile` | `throttle:customer-account` (20/min) | Signed in; `name`, `birth_month`, `birth_day` (birthday set once) |
+| POST | `/r/{restaurant}/customer/consent` | `customer.consent` | `throttle:customer-account` | Signed in; `marketing` 0/1 (versioned grant or withdrawal) |
+| GET | `/r/{restaurant}/customer/export` | `customer.export` | `throttle:customer-account` | Signed in; JSON download of the customer's data |
+| POST | `/r/{restaurant}/customer/delete` | `customer.delete` | `throttle:customer-account` | Signed in; `confirm=1`; erases the account and signs out |
+| POST | `/r/{restaurant}/customer/logout` | `customer.logout` | `throttle:customer-account` | Ends this session |
 
 `/q/{token}` of an **offer** code redirects to `customer.offers.show` while the offer is live, otherwise to the menu.
-Tests assert the customer routes are exactly this set (only the claim is POST), all throttled and without the `web`
+Tests assert the customer routes are exactly this set (each POST with its own limiter), all throttled, all `/r/` routes with `customer.session`, and without the `web`
 group, and that every `tenant.*` route carries the tenant middleware.

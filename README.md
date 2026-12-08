@@ -4,19 +4,23 @@ Multi-tenant restaurant SaaS for **digital menus, permanent QR codes, promotiona
 built for restaurants in Tanzania (English/Swahili, TZS, Africa/Dar_es_Salaam). A mobile app may follow later;
 this repository is the web application.
 
-> Status: **Phase 08 — Promotional campaigns, coupons and redemption** merged (Phases 01–08 merged; Phase 09 not started).
+> Status: **Phase 09 — Customer identity, verification and verified visits** ready for review on `phase/09-customers`
+> (Phases 01–08 merged; Phase 09 not merged).
 > See [docs/PROJECT_STATUS.md](docs/PROJECT_STATUS.md).
 > Restaurants register on a plan with a 14-day trial; owners run a workspace at `/app/{slug}` (staff, roles,
 > branches with opening hours and tables, restaurant profile, branding, **menus with categories, an item library,
 > sizes, modifiers, dietary tags, allergens, photos, branch prices, schedules and a draft → published → archived
 > lifecycle with a staff-only preview**, **permanent QR codes for the restaurant, branches, tables and offers with
 > PNG/SVG/PDF exports**, **promotional campaigns (percentage, amount off, free item, buy one get one; happy hours and
-> minimum spend) with vouchers that cashiers check and redeem against the receipt**, subscription and invoices).
+> minimum spend; welcome, returning-customer, birthday and members-only offers) with vouchers that cashiers check and
+> redeem against the receipt**, **customers and verified visits recorded with the receipt**, subscription and invoices).
 > Customers scan a code and browse the published menu at `/r/{slug}` on their phone, in English or Swahili, without an
-> account, and claim offer vouchers; scans and visits are counted without storing IP addresses. The platform manages
+> account, and claim offer vouchers; scans are counted without storing IP addresses. Customers who want offers for
+> members or personal offers sign in with a one-time code sent by email (SMS once a provider is approved), manage
+> their consent, and can download or delete their data. The platform manages
 > plans, subscriptions, invoices and manually confirmed payments; plan limits are enforced. There is **no payment
-> gateway** and **no ordering**. Customer accounts and verification, loyalty and analytics arrive in Phases 09–12 and
-> are **not implemented yet**.
+> gateway** and **no ordering**. Loyalty points and stamps, analytics and the pilot arrive in Phases 10–12 and are
+> **not implemented yet**.
 
 ## Stack
 
