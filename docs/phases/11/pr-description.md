@@ -28,6 +28,8 @@ Base: `main` @ `6ed61cf`. Decisions, invariants and deviations are recorded in A
 - Aggregation failed with a duplicate key when a branch had several codes/items on one day; fixed, regression test
   verified to fail on the old code.
 - Advanced filter dialog open on load; invisible filled stars.
+- CI (MySQL 8.0): the e-mail template tenant key used `ON DELETE CASCADE` on the base column of a stored generated
+  column, which MySQL 8 refuses; now `RESTRICT` like the other tenant keys.
 
 ## Evidence
 - `phpunit`: **OK (660 tests, 9,062 assertions)** on MariaDB 10.11, random order (42 new tests, including real-MariaDB
@@ -55,7 +57,7 @@ Back up the database and `APP_KEY`; deploy; `php artisan migrate --force`;
 - Figures, large exports and e-mails depend on the scheduler and queue crons (shown on the health page).
 - Unique visitors over 90 days are visitor-days (visitor sessions are deleted after 90 days).
 - Excel needs the PHP `zip` extension (refused with a message otherwise).
-- MySQL 8.0 / PHP 8.4 and Safari are covered by CI or not at all here.
+- MySQL 8.0 / PHP 8.4 run in CI only; Safari not tested.
 
 ## Not included
 - Backups and their monitoring, owner MFA, CSP, pilot (Phase 12; prerequisites in `docs/phases/11/handover.md`).

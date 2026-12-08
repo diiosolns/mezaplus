@@ -33,6 +33,8 @@ DB_USERNAME=... DB_PASSWORD=... DB_HOST=127.0.0.1 PAO_DISABLE=1 php vendor/bin/p
 | 12 | **Upgrade path:** dev database at the Phase 10 schema, `migrate`, `db:seed --class=ProductionSeeder`, `analytics:rebuild` for 32 days | 0 | 3 migrations applied, existing data kept; 96 restaurant days rebuilt (1,851 rows) after fix (a) |
 | 13 | Playwright walkthrough (desktop 1366×860 at 2×; iPhone 13 in Swahili and English) | 0 | 19 screenshots; feedback submitted from the phone and shown in the inbox; no console or HTTP errors |
 | 14 | `php artisan route:cache`, `config:cache`, `schedule:list`, `optimize:clear` | 0 | both cache; `analytics:hourly` (:07), `analytics:daily` (02:20), `analytics:cleanup-exports` (:37), `feedback:retention` (04:30) listed; caches cleared |
+| 15 | CI on PR #13 at `fa698dc` | 1 | MariaDB 10.11/PHP 8.4, Pint and Vite passed; **MySQL 8.0 failed** at migration `2026_12_15_100300`: error 1215, MySQL 8 refuses `ON DELETE CASCADE` on `notification_templates.tenant_id`, the base column of the stored generated `tenant_key` (MariaDB allows it). Changed to `RESTRICT` like the other tenant keys (restaurants are archived, never deleted). |
+| 16 | Fresh `migrate` on a throwaway database (dropped), then full suite, final code | 0 | 48 steps done, constraint `RESTRICT`; **OK (660 tests, 9,062 assertions)** |
 
 **Not run here:**
 - MySQL 8.0 and PHP 8.4. The CI matrix runs them after push (including the lock-wait concurrency tests).

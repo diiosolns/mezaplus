@@ -102,7 +102,7 @@ return new class extends Migration
 
         Schema::create('notification_templates', function (Blueprint $table) {
             $table->id();
-            $table->foreignId('tenant_id')->nullable()->constrained('tenants', 'id', 'notification_templates_tenant_fk')->cascadeOnDelete();
+            $table->foreignId('tenant_id')->nullable()->constrained('tenants', 'id', 'notification_templates_tenant_fk')->restrictOnDelete(); // restrict: MySQL 8 refuses CASCADE on a base column of a stored generated column
             $table->unsignedBigInteger('tenant_key')->storedAs('IFNULL(tenant_id, 0)');
             $table->string('channel', 10)->default('mail');
             $table->string('event_code', 40);
