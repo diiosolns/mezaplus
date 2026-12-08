@@ -1,5 +1,7 @@
 <?php
 
+use App\Http\Controllers\Tenant\Analytics\ReportController;
+use App\Http\Controllers\Tenant\AuditLogController;
 use App\Http\Controllers\Tenant\BranchController;
 use App\Http\Controllers\Tenant\BranchHoursController;
 use App\Http\Controllers\Tenant\BrandingController;
@@ -9,6 +11,8 @@ use App\Http\Controllers\Tenant\Customer\CustomerController;
 use App\Http\Controllers\Tenant\Customer\VisitController;
 use App\Http\Controllers\Tenant\DashboardController;
 use App\Http\Controllers\Tenant\EmployeeController;
+use App\Http\Controllers\Tenant\Feedback\FeedbackController;
+use App\Http\Controllers\Tenant\Feedback\ReviewLinkController;
 use App\Http\Controllers\Tenant\Loyalty\LoyaltyController;
 use App\Http\Controllers\Tenant\Loyalty\LoyaltyCounterController;
 use App\Http\Controllers\Tenant\MediaController;
@@ -23,6 +27,7 @@ use App\Http\Controllers\Tenant\RestaurantSettingsController;
 use App\Http\Controllers\Tenant\RoleController;
 use App\Http\Controllers\Tenant\SetupController;
 use App\Http\Controllers\Tenant\SubscriptionController;
+use App\Http\Controllers\Tenant\Support\SupportTicketController;
 use App\Http\Controllers\Tenant\TableController;
 use Illuminate\Support\Facades\Route;
 
@@ -85,6 +90,28 @@ Route::middleware('tenant.active')->group(function (): void {
     Route::post('/customers/{customer}/erase', [CustomerController::class, 'erase'])->middleware('tenant.permission:customers.manage')->name('customers.erase');
     Route::get('/customers/{customer}/export', [CustomerController::class, 'export'])->middleware(['tenant.permission:customers.export', 'throttle:downloads'])->name('customers.export');
     Route::post('/visits/{visit}/reverse', [VisitController::class, 'reverse'])->middleware('tenant.permission:customers.manage')->name('visits.reverse');
+
+    // Feedback, support and audit log (ADR-0021 §9–17). Outside subscription.active on purpose:
+    // customers keep being heard and a restricted restaurant can still reach support.
+    Route::get('/feedback', [FeedbackController::class, 'index'])->middleware('tenant.permission:feedback.view')->name('feedback.index');
+    Route::get('/feedback/review-links', [ReviewLinkController::class, 'index'])->middleware('tenant.permission:settings.manage')->name('feedback.links.index');
+    Route::post('/feedback/review-links', [ReviewLinkController::class, 'store'])->middleware('tenant.permission:settings.manage')->name('feedback.links.store');
+    Route::put('/feedback/review-links/{link}', [ReviewLinkController::class, 'update'])->middleware('tenant.permission:settings.manage')->name('feedback.links.update');
+    Route::delete('/feedback/review-links/{link}', [ReviewLinkController::class, 'destroy'])->middleware('tenant.permission:settings.manage')->name('feedback.links.destroy');
+    Route::put('/feedback/settings', [FeedbackController::class, 'settings'])->middleware('tenant.permission:settings.manage')->name('feedback.settings');
+    Route::get('/feedback/{feedback}', [FeedbackController::class, 'show'])->middleware('tenant.permission:feedback.view')->name('feedback.show');
+    Route::post('/feedback/{feedback}/responses', [FeedbackController::class, 'respond'])->middleware('tenant.permission:feedback.respond')->name('feedback.respond');
+    Route::post('/feedback/{feedback}/hide', [FeedbackController::class, 'hide'])->middleware('tenant.permission:feedback.respond')->name('feedback.hide');
+    Route::post('/feedback/{feedback}/restore', [FeedbackController::class, 'restore'])->middleware('tenant.permission:feedback.respond')->name('feedback.restore');
+    Route::post('/feedback/{feedback}/archive', [FeedbackController::class, 'archive'])->middleware('tenant.permission:feedback.respond')->name('feedback.archive');
+
+    Route::get('/support', [SupportTicketController::class, 'index'])->middleware('tenant.permission:dashboard.view')->name('support.index');
+    Route::post('/support', [SupportTicketController::class, 'store'])->middleware(['tenant.permission:dashboard.view', 'throttle:support'])->name('support.store');
+    Route::get('/support/{ticket}', [SupportTicketController::class, 'show'])->middleware('tenant.permission:dashboard.view')->name('support.show');
+    Route::post('/support/{ticket}/messages', [SupportTicketController::class, 'reply'])->middleware(['tenant.permission:dashboard.view', 'throttle:support'])->name('support.reply');
+    Route::post('/announcements/{announcement}/dismiss', [SupportTicketController::class, 'dismiss'])->name('announcements.dismiss');
+
+    Route::get('/audit-logs', [AuditLogController::class, 'index'])->middleware('tenant.permission:audit_logs.view')->name('audit-logs.index');
 
     // Loyalty rewards at the counter (SRS §09.2 POST /loyalty/redeem, ADR-0020 §2, §10, §12).
     // Outside subscription.active and the plan feature on purpose: reward vouchers already issued
@@ -189,6 +216,12 @@ Route::middleware(['tenant.active', 'subscription.active'])->group(function (): 
     Route::get('/qr-codes/{qr}/download', [QrCodeController::class, 'download'])->middleware(['tenant.permission:qr_codes.download', 'throttle:downloads'])->name('qr-codes.download');
     Route::patch('/qr-codes/{qr}/status', [QrCodeController::class, 'status'])->middleware('tenant.permission:qr_codes.deactivate')->name('qr-codes.status');
     // Campaigns (SRS §09.2, ADR-0018). Managing needs all-branch scope (CampaignPolicy).
+    // Reports (SRS §09.2 reports.index, ADR-0021 §5–8). Plan limits and branch scope are
+    // applied in ReportService; exports also need the reports.export plan feature.
+    Route::get('/reports', [ReportController::class, 'index'])->middleware('tenant.permission:reports.view')->name('reports.index');
+    Route::post('/reports/export', [ReportController::class, 'export'])->middleware(['tenant.permission:reports.export', 'throttle:exports'])->name('reports.export');
+    Route::get('/reports/exports/{export}', [ReportController::class, 'download'])->middleware(['tenant.permission:reports.export', 'throttle:downloads'])->name('reports.exports.download');
+
     // Verified visits (ADR-0019 §11): staff record a purchase with the receipt.
     Route::get('/visits', [VisitController::class, 'index'])->middleware('tenant.permission:visits.record')->name('visits.index');
 

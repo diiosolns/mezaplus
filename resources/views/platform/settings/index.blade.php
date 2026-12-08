@@ -1,6 +1,7 @@
 @extends('layouts.platform')
 @section('title', __('Settings'))
 @section('content')
+<div class="mb-3"><a href="{{ route('platform.settings.notifications') }}" class="btn btn-outline-secondary"><i class="ti ti-mail-cog me-1" aria-hidden="true"></i>{{ __('E-mail templates') }}</a></div>
 <div class="row row-cards">
     <div class="col-lg-6"><livewire:platform.contact-settings /></div>
     <div class="col-lg-6">

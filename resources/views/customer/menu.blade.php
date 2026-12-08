@@ -12,7 +12,7 @@
         <label class="visually-hidden" for="menu-search">{{ __('Search the menu') }}</label>
         <input id="menu-search" type="search" class="form-control" placeholder="{{ __('Search the menu') }}" autocomplete="off" data-menu-search hidden>
     </form>
-    <nav aria-label="{{ __('Categories') }}" class="portal-chips d-flex gap-2 overflow-auto pb-1">
+    <nav aria-label="{{ __('Categories') }}" class="portal-chips d-flex gap-2 overflow-auto pb-1" data-category-beacon="{{ route('customer.beacon.category', ['restaurant' => $tenant->slug] + $query) }}">
         @foreach ($menu['categories'] as $category)
             <a href="#c-{{ $category['public_id'] }}" class="portal-chip btn btn-sm btn-outline-secondary rounded-pill text-nowrap" data-chip>{{ $category['name'] }}</a>
         @endforeach

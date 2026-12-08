@@ -71,6 +71,7 @@
 <footer class="container container-tight text-center small text-secondary py-4">
     <p class="mb-1">{{ __('Prices in :currency. Ask staff about allergens before ordering.', ['currency' => $tenant->currency]) }}</p>
     <p class="mb-0">{{ __('Powered by') }} <a href="{{ route('home') }}" class="text-reset">MezaPlus</a> · {{ __('We count visits anonymously; no account needed.') }}
+        · <a href="{{ route('customer.feedback', ['restaurant' => $tenant->slug] + $query) }}" class="text-reset" rel="nofollow">{{ __('Leave feedback') }}</a>
         · <a href="{{ route('customer.account', ['restaurant' => $tenant->slug] + $query) }}#privacy" class="text-reset" rel="nofollow">{{ __('Privacy') }}</a></p>
 </footer>
 </body>

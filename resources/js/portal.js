@@ -1,5 +1,6 @@
 // Customer portal enhancements (ADR-0017): menu search and the current-category chip.
-// No framework and nothing stored or sent: search runs on the items already on the page.
+// No framework. Search runs on the items already on the page; the only thing sent is a
+// category tap (ADR-0021 §1 category.views): the category's public id, nothing else.
 const input = document.querySelector('[data-menu-search]');
 
 if (input) {
@@ -42,5 +43,20 @@ if (chips.length && 'IntersectionObserver' in window) {
     byId.forEach((_, id) => {
         const section = document.getElementById(id);
         if (section) observer.observe(section);
+    });
+}
+
+// Category views (ADR-0021): a tap on a category chip is counted once per category per page.
+const nav = document.querySelector('[data-category-beacon]');
+if (nav && 'sendBeacon' in navigator) {
+    const sent = new Set();
+    nav.addEventListener('click', (event) => {
+        const chip = event.target.closest('[data-chip]');
+        const id = chip ? chip.getAttribute('href').slice(3) : '';
+        if (!id || sent.has(id)) return;
+        sent.add(id);
+        const body = new FormData();
+        body.append('category', id);
+        navigator.sendBeacon(nav.dataset.categoryBeacon, body);
     });
 }

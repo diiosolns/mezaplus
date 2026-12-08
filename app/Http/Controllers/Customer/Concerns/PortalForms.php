@@ -58,7 +58,10 @@ trait PortalForms
     protected function private(Response $response): Response
     {
         $response->headers->set('Cache-Control', 'no-store');
-        $response->headers->set('Referrer-Policy', 'no-referrer');
+        // same-origin, not no-referrer: under no-referrer browsers send "Origin: null" with the
+        // page's own form posts, which the same-origin check must refuse. Other sites (review
+        // links, social links) still get no referrer.
+        $response->headers->set('Referrer-Policy', 'same-origin');
         $response->headers->set('X-Robots-Tag', 'noindex, nofollow');
 
         return $response;

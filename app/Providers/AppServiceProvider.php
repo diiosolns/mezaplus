@@ -43,6 +43,7 @@ use App\Services\Access\PlatformAccessService;
 use App\Services\Access\TenantAccessService;
 use App\Services\Billing\FeatureAccessService;
 use App\Services\Notification\Sms\DisabledSmsGateway;
+use App\Services\Platform\ScheduledTaskMonitor;
 use App\Services\Restaurant\PublishReadinessService;
 use App\Support\Access\PermissionCatalog;
 use App\Support\TenantContext;
@@ -52,6 +53,7 @@ use Illuminate\Database\Eloquent\Model;
 use Illuminate\Http\Request;
 use Illuminate\Pagination\Paginator;
 use Illuminate\Queue\Events\JobExceptionOccurred;
+use Illuminate\Queue\Events\JobFailed;
 use Illuminate\Queue\Events\JobProcessed;
 use Illuminate\Queue\Events\JobProcessing;
 use Illuminate\Support\Facades\Event;
@@ -98,6 +100,7 @@ class AppServiceProvider extends ServiceProvider
         $this->configureRateLimiting();
         $this->configureGates();
         $this->configureTenancy();
+        $this->configureOperations();
 
         View::composer(['layouts.*', 'errors.*'], function (\Illuminate\View\View $view): void {
             $preference = ThemeResolver::preference(request());
@@ -138,6 +141,11 @@ class AppServiceProvider extends ServiceProvider
         // Loyalty (ADR-0020): member actions per IP; staff award, redeem and adjust per member.
         RateLimiter::for('loyalty-member', fn (Request $request) => Limit::perMinute(10)->by((string) $request->ip()));
         RateLimiter::for('loyalty-staff', fn (Request $request) => Limit::perMinute(30)->by($request->user()?->id ?: (string) $request->ip()));
+        // Phase 11 (ADR-0021): category beacons, feedback per IP, report exports, support.
+        RateLimiter::for('portal-beacon', fn (Request $request) => Limit::perMinute(60)->by((string) $request->ip()));
+        RateLimiter::for('feedback', fn (Request $request) => Limit::perHour((int) config('operations.feedback_per_ip_per_hour', 10))->by((string) $request->ip()));
+        RateLimiter::for('exports', fn (Request $request) => Limit::perMinute(10)->by($request->user()?->id ?: (string) $request->ip()));
+        RateLimiter::for('support', fn (Request $request) => Limit::perMinute(10)->by($request->user()?->id ?: (string) $request->ip()));
         RateLimiter::for('uploads', fn (Request $request) => Limit::perMinute(20)->by($request->user()?->id ?: (string) $request->ip()));
     }
 
@@ -170,6 +178,20 @@ class AppServiceProvider extends ServiceProvider
                 null => null,
             };
         });
+    }
+
+    /** Scheduled task heartbeat (ADR-0021 §18): the worker records how each task ended. */
+    private function configureOperations(): void
+    {
+        $this->app->singleton(ScheduledTaskMonitor::class);
+        $name = fn ($event): string => (string) $event->job->resolveName();
+        Event::listen(JobProcessing::class, fn (JobProcessing $e) => $this->app->make(ScheduledTaskMonitor::class)->jobStarting($name($e)));
+        Event::listen(JobProcessed::class, function (JobProcessed $e) use ($name): void {
+            if (! $e->job->hasFailed()) {
+                $this->app->make(ScheduledTaskMonitor::class)->jobFinished($name($e));
+            }
+        });
+        Event::listen(JobFailed::class, fn (JobFailed $e) => $this->app->make(ScheduledTaskMonitor::class)->jobFailed($name($e), $e->exception));
     }
 
     private function configureTenancy(): void

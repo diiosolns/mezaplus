@@ -125,6 +125,32 @@ final class PdfDocument
             $this->n($centerX - $width / 2), $this->n($page['h'] - $baselineY), self::escape($encoded)));
     }
 
+    /**
+     * One line of left-aligned text with its baseline at $baselineY, cut with "..." to fit
+     * $maxWidth (report tables, ADR-0021 §7).
+     *
+     * @param  array{0: int, 1: int, 2: int}  $rgb
+     */
+    public function text(string $text, float $x, float $baselineY, float $size, bool $bold, float $maxWidth, array $rgb = [0, 0, 0], bool $alignRight = false): self
+    {
+        $encoded = self::winAnsi($text);
+        if ($encoded === '') {
+            return $this;
+        }
+        if (self::textWidth($encoded, $size, $bold) > $maxWidth) {
+            while ($encoded !== '' && self::textWidth($encoded.'...', $size, $bold) > $maxWidth) {
+                $encoded = substr($encoded, 0, -1);
+            }
+            $encoded .= '...';
+        }
+        $page = $this->current();
+        $left = $alignRight ? $x + $maxWidth - self::textWidth($encoded, $size, $bold) : $x;
+
+        return $this->op(sprintf('BT /%s %s Tf %s rg %s %s Td (%s) Tj ET',
+            $bold ? 'F2' : 'F1', $this->n($size), $this->rgb($rgb),
+            $this->n($left), $this->n($page['h'] - $baselineY), self::escape($encoded)));
+    }
+
     public function output(): string
     {
         if ($this->pages === []) {

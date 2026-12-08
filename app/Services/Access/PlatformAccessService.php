@@ -21,6 +21,24 @@ class PlatformAccessService
 {
     public function __construct(private readonly AuditService $audit) {}
 
+    /**
+     * Ids of active platform users holding a platform permission (for notifications).
+     *
+     * @return list<int>
+     */
+    public function userIdsWith(string $permission): array
+    {
+        return DB::table('platform_user_roles')
+            ->join('roles', 'roles.id', '=', 'platform_user_roles.role_id')
+            ->join('role_permissions', 'role_permissions.role_id', '=', 'roles.id')
+            ->join('permissions', 'permissions.id', '=', 'role_permissions.permission_id')
+            ->join('users', 'users.id', '=', 'platform_user_roles.user_id')
+            ->where('roles.scope', PermissionScope::Platform->value)->whereNull('roles.tenant_id')
+            ->where('permissions.scope', PermissionScope::Platform->value)->where('permissions.code', $permission)
+            ->where('users.status', 'active')->whereNotNull('users.email_verified_at')
+            ->distinct()->orderBy('users.id')->pluck('users.id')->map(fn ($id): int => (int) $id)->all();
+    }
+
     public function can(?User $user, string $permission): bool
     {
         if ($user === null || ! $user->isActive() || ! $user->hasVerifiedEmail()) {

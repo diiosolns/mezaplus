@@ -35,6 +35,14 @@ class QrScanController extends Controller
         $portal->locale($request, $tenant);
         $tracking->recordScan($code, $request);
 
+        // Feedback codes (ADR-0021 §12): the feedback form, also while the menu is hidden by the plan, for the code's branch if any.
+        if ($code->type === QrCodeType::Feedback) {
+            $branch = $code->branch_id !== null ? Branch::query()->find($code->branch_id) : null;
+
+            return redirect()->to(route('customer.feedback', ['restaurant' => $tenant->slug, 'qr' => $code->public_token] + PublicPortal::query($branch)), 302)
+                ->withHeaders(['X-Robots-Tag' => 'noindex, nofollow', 'Cache-Control' => 'no-store']);
+        }
+
         if (! $portal->visible($tenant)) {
             return $this->unavailable($request, 503, $tenant);
         }

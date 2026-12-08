@@ -13,6 +13,7 @@ use App\Models\Customer\Customer;
 use App\Models\Customer\CustomerConsent;
 use App\Models\Customer\CustomerVerificationChallenge;
 use App\Models\Customer\CustomerVisit;
+use App\Models\Feedback\CustomerFeedback;
 use App\Models\Loyalty\LoyaltyAccount;
 use App\Models\Tenancy\Branch;
 use App\Models\Tenancy\Tenant;
@@ -254,6 +255,9 @@ class AccountController extends PortalController
             'visits' => CustomerVisit::query()->where('customer_id', $customer->id)->with('branch')->latest('visited_at')->limit(10)->get(),
             'vouchers' => Coupon::query()->where('customer_id', $customer->id)->where('status', CouponStatus::Claimed->value)
                 ->where('expires_at', '>', now())->with('campaign')->latest('claimed_at')->limit(10)->get(),
+            // Feedback with the restaurant's replies (ADR-0021 §10); hidden feedback stays private.
+            'feedback' => CustomerFeedback::query()->where('customer_id', $customer->id)->where('status', '<>', 'hidden')
+                ->with(['branch', 'responses'])->latest('submitted_at')->limit(10)->get(),
             'tokens' => [
                 'profile' => $this->token($tenant, 'profile'),
                 'consent' => $this->token($tenant, 'consent'),

@@ -17,6 +17,7 @@ use App\Services\Campaign\CampaignEligibilityService;
 use App\Services\Campaign\CampaignSelectionService;
 use App\Services\Campaign\ClaimToken;
 use App\Services\Campaign\CouponIssuanceService;
+use App\Services\Qr\ScanTrackingService;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Cookie;
 use Symfony\Component\HttpFoundation\Response;
@@ -49,6 +50,8 @@ class OfferController extends PortalController
             if (! $this->campaignsEnabled($tenant)) {
                 return $this->unavailable(404, $tenant);
             }
+
+            app(ScanTrackingService::class)->recordImpressions($tenant, $branch, $offers->pluck('id')->map(fn ($id): int => (int) $id)->all(), $request);
 
             return $this->view('customer.offers', $tenant, $branch, $locale, [
                 'offers' => $offers,
