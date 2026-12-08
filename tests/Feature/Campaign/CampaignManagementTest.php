@@ -113,8 +113,9 @@ class CampaignManagementTest extends TestCase
         $r = $live['r'];
         $publish = fn (array $o) => $this->published($r, $o);
 
-        // Phase 09: personal offer types and verified audiences work; loyalty waits for Phase 10.
-        $this->violation('offer_type', fn () => $publish(['offer_type' => 'loyalty']));
+        // Phase 09: personal offer types and verified audiences work. Phase 10 (ADR-0020 §17):
+        // loyalty offers publish too; members-only eligibility is covered in LoyaltyIntegrationTest.
+        $this->assertSame('loyalty', $publish(['offer_type' => 'loyalty'])->offer_type->value);
         $this->violation('title', fn () => $publish(['title' => 'Leave us a Google review for 10% off']));
         $this->violation('title', fn () => $publish(['terms' => 'Tupe nyota tano']));
         $this->violation('title', fn () => $publish(['description' => 'Give us 5 stars']));
@@ -126,7 +127,7 @@ class CampaignManagementTest extends TestCase
         $this->violation('ends_at', fn () => $publish(['ends_at' => '']));
         $this->violation('branches', fn () => $publish(['branches' => []]));
 
-        $this->assertSame(0, Campaign::acrossTenants()->where('tenant_id', $r->tenant->id)->where('status', '!=', 'draft')->count());
+        $this->assertSame(['loyalty'], Campaign::acrossTenants()->where('tenant_id', $r->tenant->id)->where('status', '!=', 'draft')->pluck('offer_type')->map->value->all());
 
         // The builder warns about review wording while typing.
         app(TenantContext::class)->set($r->tenant, $r->membership);
