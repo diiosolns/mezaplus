@@ -10,13 +10,12 @@
 | 06 | Digital menu management | `phase/06-digital-menu` | **Merged** — PR [#6](https://github.com/diiosolns/mezaplus/pull/6), merge `a70327d` |
 | 07 | Dynamic QR codes and mobile customer portal | `phase/07-qr-portal` | **Merged** — PR [#7](https://github.com/diiosolns/mezaplus/pull/7), merge `0a04eb4` |
 | 08 | Promotional campaigns, coupons and redemption | `phase/08-campaigns` | **Merged** — PR [#8](https://github.com/diiosolns/mezaplus/pull/8), merge `f016b73` |
-| 09 | Customer identity, verification and verified visits | `phase/09-customers` | **Ready for review** — not pushed or merged; awaiting Gate A |
+| 09 | Customer identity, verification and verified visits | `phase/09-customers` | **Merged** — PR [#10](https://github.com/diiosolns/mezaplus/pull/10), merge `86dca48` |
 | 10 | Points, visit stamps and rewards | — | Not started (prerequisites: docs/phases/09/handover.md) |
 | 11 | Analytics, exports, feedback | — | Not started |
 | 12 | QA, security, deployment, pilot | — | Not started |
 
-Latest merge: `main` @ `f016b73` (Phase 08). Phase 09 is implemented on `phase/09-customers` (base `029eb29`) and
-awaits the owner's approval to push and open its pull request.
+Latest merge: `main` @ `86dca48` (Phase 09). Phase 10 has not started.
 
 Merge metadata (PR URL, merge SHA) is recorded after the owner approves and the merge is verified on `origin/main`.
 
@@ -55,7 +54,8 @@ Merge metadata (PR URL, merge SHA) is recorded after the owner approves and the 
   managers within 7 days, expiry by job and on every use, restricted plans still redeem issued vouchers, all-branch
   scope for campaign management, no rewards for reviews, offer QR codes, banners, engagement events, schema
   deviations).
-- Housekeeping: delete the merged remote branches `phase/01-foundation`, `phase/02-tenancy`, `phase/03-access`, `phase/04-billing`, `phase/05-restaurant-setup`, `phase/06-digital-menu`, `phase/07-qr-portal` and `phase/08-campaigns` in
+- Housekeeping: delete the merged remote branches `phase/01-foundation`, `phase/02-tenancy`, `phase/03-access`, `phase/04-billing`, `phase/05-restaurant-setup`, `phase/06-digital-menu`, `phase/07-qr-portal`, `phase/08-campaigns` and `phase/09-customers` (and the docs branch
+  `docs/phase-08-merged`) in
   the GitHub UI (the session's GitHub proxy refuses branch deletion).
 - Open: final pricing (the seeded TZS 20,000 / 50,000 / 100,000 monthly prices are SRS proposals, not validated).
 - Open: VAT/TRA — `BILLING_TAX_RATE` is 0; registration status, rate and invoice wording need the owner's

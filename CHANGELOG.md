@@ -2,7 +2,7 @@
 
 All notable changes are recorded here. Versions follow the phase delivery plan (SRS §15).
 
-## Phase 09: Customer identity, verification and verified visits — ready for review (not merged)
+## Phase 09: Customer identity, verification and verified visits — merged 2026-12-08 (`86dca48`)
 
 ### Added
 - Customer accounts per restaurant (ADR-0019): sign-in and registration with a one-time 6-digit code by email (only
