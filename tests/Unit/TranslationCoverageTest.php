@@ -2,6 +2,8 @@
 
 namespace Tests\Unit;
 
+use App\Support\Analytics\MetricCatalog;
+use App\Support\Notification\NotificationEvents;
 use PHPUnit\Framework\TestCase;
 
 /**
@@ -42,6 +44,32 @@ class TranslationCoverageTest extends TestCase
         }
 
         $this->assertSame([], array_values(array_unique($missing)), 'Missing Swahili translations');
+    }
+
+    /**
+     * Phase 11 (ADR-0021): metric labels and definitions, and the built-in e-mail texts, are
+     * translated at run time from catalogue arrays rather than __() literals.
+     */
+    public function test_metric_and_notification_catalogues_have_swahili_translations(): void
+    {
+        $sw = json_decode((string) file_get_contents(dirname(__DIR__, 2).'/lang/sw.json'), true, flags: JSON_THROW_ON_ERROR);
+        $missing = [];
+        foreach (MetricCatalog::all() as $code => $metric) {
+            foreach (['label', 'definition'] as $field) {
+                if (isset($metric[$field]) && ! array_key_exists($metric[$field], $sw)) {
+                    $missing[] = $code.'.'.$field;
+                }
+            }
+        }
+        foreach (NotificationEvents::all() as $event => $definition) {
+            foreach (['name', 'recipient', 'subject', 'content'] as $field) {
+                if (isset($definition[$field]) && ! array_key_exists($definition[$field], $sw)) {
+                    $missing[] = $event.'.'.$field;
+                }
+            }
+        }
+
+        $this->assertSame([], $missing, 'Missing Swahili translations');
     }
 
     public function test_group_translation_files_exist_for_swahili(): void
