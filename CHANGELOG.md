@@ -2,7 +2,7 @@
 
 All notable changes are recorded here. Versions follow the phase delivery plan (SRS §15).
 
-## Phase 11: Analytics, feedback and platform operations — ready for review (not merged)
+## Phase 11: Analytics, feedback and platform operations — merged 2026-12-08 (`2ab348e`)
 
 ### Added
 - Daily analytics (ADR-0021 §1–4): `analytics_daily` per restaurant, local day, branch and dimension, recomputed from
