@@ -10,6 +10,7 @@ use App\Models\Billing\TenantSubscription;
 use App\Models\Campaign\Campaign;
 use App\Models\Menu\MenuItem;
 use App\Models\Tenancy\Branch;
+use App\Services\Billing\FeatureAccessService;
 use App\Services\Campaign\CampaignService;
 use App\Services\Campaign\CouponIssuanceService;
 use App\Services\Campaign\CouponRedemptionService;
@@ -92,6 +93,7 @@ trait BuildsCampaigns
         $featureId = Feature::query()->where('code', $code)->value('id');
         PlanFeature::query()->where('plan_id', $planId)->where('feature_id', $featureId)->update(['is_enabled' => $enabled, 'usage_limit' => $limit]);
         app()->forgetScopedInstances();
+        app(FeatureAccessService::class)->forget();
     }
 
     protected function restrict(TenantRegistrationResult $r): void

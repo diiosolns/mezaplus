@@ -1,6 +1,7 @@
 <?php
 
 use App\Http\Controllers\Customer\AccountController;
+use App\Http\Controllers\Customer\FeedbackController;
 use App\Http\Controllers\Customer\LoyaltyController;
 use App\Http\Controllers\Customer\OfferController;
 use App\Http\Controllers\Customer\PortalController;
@@ -45,5 +46,9 @@ Route::middleware(['throttle:portal', 'customer.session'])->prefix('r/{restauran
     Route::post('/loyalty/join', [LoyaltyController::class, 'join'])->middleware('throttle:loyalty-member')->name('customer.loyalty.join');
     Route::post('/loyalty/rewards/{reward}/claim', [LoyaltyController::class, 'claim'])->middleware('throttle:loyalty-member')->where('reward', '[0-9A-Za-z]{26}')->name('customer.loyalty.claim.store');
     Route::get('/loyalty/claims/{claim}', [LoyaltyController::class, 'voucher'])->where('claim', '[0-9A-Za-z]{26}')->name('customer.loyalty.claim');
+    Route::post('/beacon/category', [PortalController::class, 'categoryView'])->middleware('throttle:portal-beacon')->name('customer.beacon.category');
+    Route::get('/feedback', [FeedbackController::class, 'create'])->name('customer.feedback');
+    Route::post('/feedback', [FeedbackController::class, 'store'])->middleware('throttle:feedback')->name('customer.feedback.store');
+    Route::get('/feedback/thanks', [FeedbackController::class, 'thanks'])->name('customer.feedback.thanks');
     Route::get('/media/{media}/{variant?}', PublicMediaController::class)->where(['media' => '[0-9A-Za-z]{26}', 'variant' => 'thumb'])->name('customer.media');
 });

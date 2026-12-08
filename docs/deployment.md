@@ -179,6 +179,27 @@ pre-deployment backup instead.
 To roll back without real data, run `php artisan migrate:rollback --step=3`. With real loyalty data, restore the
 pre-deployment backup instead: the ledger is the record of customers' balances.
 
+### Upgrading a Phase 10 installation to Phase 11
+1. Back up the database.
+2. Deploy the code (no new Composer or npm packages; Excel exports need PHP's `zip` extension — check with
+   `php -m | grep zip`; without it the Excel button answers with a message and CSV/PDF still work), then `php artisan migrate --force`: 3 additive migrations create
+   `analytics_daily`, `report_exports`, `scheduled_task_runs`, `customer_feedback`, `feedback_responses`,
+   `review_links`, `platform_announcements`, `platform_announcement_dismissals`, `support_tickets`,
+   `support_ticket_messages` and `notification_templates`. No existing table is changed.
+3. Run `php artisan db:seed --class=ProductionSeeder --force` to add the six new platform permissions to the platform
+   roles (it only inserts missing rows and syncs system role permission sets).
+4. `php artisan optimize`, then fill the figures for past days once:
+   `php artisan analytics:rebuild 2026-01-01 $(date +%F)` (all restaurants; use `--tenant=` for one). Days older than
+   90 days get visitor-days instead of exact unique visitors.
+5. The scheduler now also runs `AggregateAnalyticsJob` hourly (:07), `GenerateDailyAnalyticsJob` daily at 02:20,
+   `CleanupReportExportsJob` hourly (:37) and `ApplyFeedbackRetentionJob` daily at 04:30 (all queued). Check
+   **/platform/health** after an hour: every task should show a last success and none *Overdue*.
+6. Check: open **Reports** in a restaurant, export a CSV, leave feedback from the portal footer, reply to it, and
+   open a support ticket and answer it on the platform.
+
+To roll back without real data, run `php artisan migrate:rollback --step=3`. With real feedback or tickets, restore
+the pre-deployment backup instead (analytics rows can always be rebuilt).
+
 ## Cron (cPanel → Cron Jobs, every minute)
 ```
 * * * * * cd /home/USER/mezaplus && php artisan schedule:run >> /dev/null 2>&1
@@ -187,8 +208,9 @@ The scheduler runs the billing jobs (`routes/console.php`): `ProcessSubscription
 `SendSubscriptionRemindersJob` daily at 08:00, since Phase 07 `CleanupExpiredVisitorSessionsJob` daily at 03:10, and
 since Phase 08 `ProcessCampaignSchedulesJob` every minute and `ExpireCouponsJob` every 5 minutes, and since Phase 09
 `CleanupExpiredVerificationCodesJob` hourly and `EraseInactiveCustomersJob` daily at 03:40, and since Phase 10
-`ExpireLoyaltyPointsJob` hourly, `ExpireRewardClaimsJob` every 5 minutes and `ReconcileLoyaltyJob` daily at 04:10.
-All are queued jobs, so the queue must also be processed. Without
+`ExpireLoyaltyPointsJob` hourly, `ExpireRewardClaimsJob` every 5 minutes and `ReconcileLoyaltyJob` daily at 04:10,
+and since Phase 11 `AggregateAnalyticsJob` hourly, `GenerateDailyAnalyticsJob` daily at 02:20,
+`CleanupReportExportsJob` hourly and `ApplyFeedbackRetentionJob` daily at 04:30. All are queued jobs, so the queue must also be processed. Without
 persistent workers, add a second cron entry:
 ```
 * * * * * cd /home/USER/mezaplus && php artisan queue:work database --stop-when-empty --max-time=50 --timeout=40 --tries=3 >> /dev/null 2>&1
@@ -202,9 +224,13 @@ Loyalty earning, claims and redemptions happen in the request; only expiry, vouc
 jobs. If the queue stops, due points stay unusable (every spend checks expiry first) but are not yet recorded as
 expired. `php artisan loyalty:reconcile` can be run by hand at any time; it only reports (exit code 1 on a mismatch,
 also logged and audited as `loyalty.reconcile_mismatch`) and never changes balances.
+Since Phase 11 large report exports, the feedback and support e-mails and the analytics jobs are queued too. The
+scheduler records when it queued each task and the worker how it ended (`scheduled_task_runs`); **/platform/health**
+marks a task *Overdue* when it has not succeeded within twice its interval plus 10 minutes — the usual cause is a
+missing or failing cron entry. Export files live in `storage/app/private/exports/` and are deleted after 24 hours.
 
 ## Rollback
-Code: redeploy the previous release. Schema: Phase 01–09 migrations can be rolled back with
+Code: redeploy the previous release. Schema: Phase 01–11 migrations can be rolled back with
 `php artisan migrate:rollback --step=N` **only on an environment without real data**; on production restore
 from the pre-deployment backup instead.
 

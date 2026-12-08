@@ -272,6 +272,26 @@ class QRCodeService
             return [$type, null, null, null];
         }
 
+        if ($type === QrCodeType::Feedback) {
+            // A feedback code opens the feedback form, for the whole restaurant or one branch
+            // (ADR-0021 §12). Feedback is on every plan.
+            if (! empty($data['table'])) {
+                throw new QrRuleViolation(__('A feedback code cannot point at a table.'), 'table');
+            }
+            if (empty($data['branch'])) {
+                return [$type, null, null, null];
+            }
+            $branch = Branch::query()->where('public_id', (string) $data['branch'])->first();
+            if ($branch === null) {
+                throw new QrRuleViolation(__('Choose a branch of this restaurant.'), 'branch');
+            }
+            if ($branch->status !== BranchStatus::Active) {
+                throw new QrRuleViolation(__('This branch is not active.'), 'branch');
+            }
+
+            return [$type, $branch, null, null];
+        }
+
         if (! $type->needsBranch()) {
             if (! empty($data['branch']) || ! empty($data['table'])) {
                 throw new QrRuleViolation(__('A whole-restaurant code cannot point at a branch or table.'), 'type');
@@ -332,6 +352,7 @@ class QRCodeService
             QrCodeType::Branch => mb_substr((string) $branch?->name, 0, 80),
             QrCodeType::Campaign => mb_substr(__('Offer').' · '.$campaign?->name, 0, 80),
             QrCodeType::Loyalty => __('Loyalty programme'),
+            QrCodeType::Feedback => mb_substr(__('Feedback').($branch !== null ? ' · '.$branch->name : ''), 0, 80),
             default => __('Restaurant menu'),
         };
     }

@@ -81,7 +81,7 @@ Still to come: `EnsureSubscriptionActive`, `EnsureFeatureEnabled` (Phase 04), `R
   and re-checked on every hydrate (tenant, active membership, status) plus persistent middleware.
 - Jobs: `App\Jobs\Concerns\TenantAware` captures the tenant id at dispatch; the `WithTenantContext` job middleware
   runs the job inside `TenantContext::run()` and deletes it if the tenant no longer exists.
-- Cache: `TenantCache::key($tenantId, …)` → `tenant:{id}:…`. Exports (Phase 11) must take an explicit tenant id.
+- Cache: `TenantCache::key($tenantId, …)` → `tenant:{id}:…`. Exports (Phase 11) take an explicit tenant id.
 - Onboarding: `TenantRegistrationService` creates tenant, settings, owner membership, primary branch and draft menu in
   **one transaction**; `TenantRegistered` is dispatched after commit (ADR-0012). Status changes go through
   `TenantStatusService` under `lockForUpdate`.
@@ -297,6 +297,41 @@ Still to come: `EnsureSubscriptionActive`, `EnsureFeatureEnabled` (Phase 04), `R
   listener `RecordLoyaltyEngagement` writes engagement events. Jobs: `ExpireLoyaltyPointsJob` (hourly),
   `ExpireRewardClaimsJob` (every 5 minutes), `ReconcileLoyaltyJob` (daily 04:10); command `loyalty:reconcile`.
 - Lock order everywhere: customer → reward → account → claim → lots by id (ADR-0020 "Lock order").
+
+## Analytics, feedback and platform operations (Phase 11, ADR-0021)
+
+- Analytics (`app/Services/Analytics`, `app/Support/Analytics/MetricCatalog`):
+  - `AnalyticsService::aggregateDaily(tenant, date)` converts the restaurant's local day to a UTC range, collects
+    every metric from the source tables with explicit `tenant_id` (jobs run without a request) and, under
+    `Cache::lock("analytics:{tenant}:{date}")`, deletes and re-inserts the day in one transaction. `recentDates()`
+    and `datesChangedSince()` (reversals, hidden feedback, erased comments) pick the days to recompute.
+  - `ReportService` resolves filters (dates, plan limit, branch scope, offer) into a `ReportFilters` DTO and reads
+    `analytics_daily` (branch rows for branch-limited staff, `branch_key` 0 for the whole restaurant); unique
+    visitors and repeat customers are counted live from the source tables up to 90 days. `ReportSummary` builds the
+    tiles, `ReportTables` the tables (daily, offers, items, QR codes, branches, staff, loyalty, subscription).
+  - `ExportService` authorises (feature, permission, `subscription.view` for the subscription report), writes small
+    exports at once and queues large ones (`GenerateReportExportJob`, `TenantAware`, rechecks access) into
+    `exports/{tenant}/{public_id}`; `download()` is for the requester only; `cleanup()` deletes expired files.
+    Writers in `app/Support/Export`: `CsvWriter` (formula protection), `XlsxWriter` (ZipArchive), `PdfTableWriter`
+    (on `PdfDocument`).
+  - Jobs: `AggregateAnalyticsJob` (hourly :07), `GenerateDailyAnalyticsJob` (02:20), `CleanupReportExportsJob`
+    (hourly :37); command `analytics:rebuild`. Livewire `Tenant\Analytics\DashboardMetrics` and
+    `AnalyticsDashboard`; `Tenant\Analytics\ReportController` for exports and downloads.
+- Feedback (`app/Services/Feedback`): `FeedbackService` (submit with HMAC dedupe key, visibility by branch scope,
+  read/respond/hide/restore/archive, retention, staff notifications), `ReviewLinkService` (https URL check, max 10).
+  Portal `Customer\FeedbackController` (form, thank-you page; `PortalForms` token + Origin check); staff
+  `Tenant\Feedback\FeedbackController` and `ReviewLinkController`. Job `ApplyFeedbackRetentionJob` (04:30).
+- Platform (`app/Services/Platform`): `PlatformMetricsService`, `AnnouncementService`, `SupportTicketService`
+  (`recordAccess()` audits support access in the restaurant), `JobHealthService` (backlog, failed jobs,
+  retry/forget via `queue:retry`/`queue:forget`), `ScheduledTaskMonitor` (heartbeat: the scheduler's `before` hook
+  and the queue's `JobProcessing`/`JobProcessed`/`JobFailed` events, configured in `config/operations.php`).
+  Controllers `Platform\OperationsController`, `AnnouncementController`, `SupportController`,
+  `NotificationTemplateController`; restaurant side `Tenant\Support\SupportTicketController`,
+  `Tenant\AuditLogController` (both audit screens use `AuditLogQuery` and the shared `audit/index` view).
+- Notifications: `NotificationEvents` (four events with built-in EN text and placeholders),
+  `NotificationTemplateService` (saved templates with fallback, cached), `SendOperationalNotificationJob`
+  (after commit; recipient a user who can sign in, or a customer with a verified address who is not erased; logged
+  in `notification_logs` with a masked address), `OperationalMail`.
 
 ## Front end
 

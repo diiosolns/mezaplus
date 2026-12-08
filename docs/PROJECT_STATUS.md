@@ -11,11 +11,11 @@
 | 07 | Dynamic QR codes and mobile customer portal | `phase/07-qr-portal` | **Merged** — PR [#7](https://github.com/diiosolns/mezaplus/pull/7), merge `0a04eb4` |
 | 08 | Promotional campaigns, coupons and redemption | `phase/08-campaigns` | **Merged** — PR [#8](https://github.com/diiosolns/mezaplus/pull/8), merge `f016b73` |
 | 09 | Customer identity, verification and verified visits | `phase/09-customers` | **Merged** — PR [#10](https://github.com/diiosolns/mezaplus/pull/10), merge `86dca48` |
-| 10 | Points, visit stamps and rewards | `phase/10-loyalty` | **Ready for review — not merged** (records: docs/phases/10/) |
-| 11 | Analytics, exports, feedback | — | Not started (prerequisites: docs/phases/10/handover.md) |
-| 12 | QA, security, deployment, pilot | — | Not started |
+| 10 | Points, visit stamps and rewards | `phase/10-loyalty` | **Merged** — PR [#12](https://github.com/diiosolns/mezaplus/pull/12), merge `6ed61cf` |
+| 11 | Analytics, feedback and platform operations | `phase/11-analytics` | **Ready for review — not merged** (records: docs/phases/11/) |
+| 12 | QA, security, deployment, pilot | — | Not started (prerequisites: docs/phases/11/handover.md) |
 
-Latest merge: `main` @ `96dccbf` (Phase 09 status record). Phase 10 is on `phase/10-loyalty`, based on `96dccbf`,
+Latest merge: `main` @ `6ed61cf` (Phase 10, PR #12). Phase 11 is on `phase/11-analytics`, based on `6ed61cf`,
 awaiting review; it has not been pushed or merged.
 
 Merge metadata (PR URL, merge SHA) is recorded after the owner approves and the merge is verified on `origin/main`.
@@ -55,7 +55,7 @@ Merge metadata (PR URL, merge SHA) is recorded after the owner approves and the 
   managers within 7 days, expiry by job and on every use, restricted plans still redeem issued vouchers, all-branch
   scope for campaign management, no rewards for reviews, offer QR codes, banners, engagement events, schema
   deviations).
-- Housekeeping: delete the merged remote branches `phase/01-foundation`, `phase/02-tenancy`, `phase/03-access`, `phase/04-billing`, `phase/05-restaurant-setup`, `phase/06-digital-menu`, `phase/07-qr-portal`, `phase/08-campaigns` and `phase/09-customers` (and the docs branch
+- Housekeeping: delete the merged remote branches `phase/01-foundation`, `phase/02-tenancy`, `phase/03-access`, `phase/04-billing`, `phase/05-restaurant-setup`, `phase/06-digital-menu`, `phase/07-qr-portal`, `phase/08-campaigns`, `phase/09-customers` and `phase/10-loyalty` (and the docs branch
   `docs/phase-08-merged`) in
   the GitHub UI (the session's GitHub proxy refuses branch deletion).
 - Open: final pricing (the seeded TZS 20,000 / 50,000 / 100,000 monthly prices are SRS proposals, not validated).
@@ -77,6 +77,16 @@ Merge metadata (PR URL, merge SHA) is recorded after the owner approves and the 
   original lots or a new 30-day lot, redemption reversal within 7 days, reward types, audited adjustments,
   paused/archived rules, programme branches, loyalty QR and members-only offers, privacy export/forfeit,
   report-only reconciliation, no transfers).
+- Recorded for Phase 11 (approved 2026-12-08): ADR-0021 — the 22 analytics, feedback and operations decisions
+  (metric catalogue with definitions, live unique visitors up to 90 days and visitor-days beyond, repeat = 2+
+  verified visits, local-day aggregation rebuilt in one transaction by hourly/daily jobs and `analytics:rebuild`,
+  "verified purchase value" and "discounts given" instead of revenue, Starter 90 days without export and
+  `analytics.advanced` for more, branch-scoped figures, own CSV/XLSX/PDF writers with formula protection, queued
+  private exports kept 24 hours, safe anonymous or signed-in feedback, moderation and consented reply e-mails,
+  https review links shown to everyone, feedback QR, six platform permissions, platform dashboard without customer
+  data, announcements, text-only support with audited access, audit log screens, job heartbeat and failed jobs,
+  EN/SW e-mail templates, staff activity, retention, screens).
+- Open: backups and their monitoring are Phase 12 (ADR-0021 §18).
 - Open: loyalty honesty at the till depends on staff checking the receipt, as for visits (ADR-0020 Consequences).
 - Open: fraud at the till still depends on staff checking receipts (ADR-0018 Consequences); "one voucher per person"
   holds for verified-only offers (Phase 09), not for offers open to anyone.

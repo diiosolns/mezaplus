@@ -56,6 +56,8 @@ class CustomerVerificationTest extends TestCase
         // Signed in: the account page shows the details and a visit code; the cookie is scoped.
         $page = $this->withBrowser($cookies)->get(route('customer.account', ['restaurant' => 'verify-flow']));
         $page->assertOk()->assertSee('Hello, Amina')->assertSee('amina@example.com')->assertSee('Your visit code');
+        // Its forms post back here: same-origin keeps the Origin header the form check needs.
+        $this->assertSame('same-origin', $page->headers->get('Referrer-Policy'));
         $this->assertSame('no-store, private', $page->headers->get('Cache-Control'));
 
         // Signing in again (another phone) finds the same customer and starts another session.

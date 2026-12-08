@@ -49,6 +49,27 @@
     @endforeach
 @endif
 
+@if ($feedback->isNotEmpty())
+    <h2 class="h3">{{ __('My feedback') }}</h2>
+    @foreach ($feedback as $entry)
+        <div class="card mb-2">
+            <div class="card-body py-2">
+                <div class="d-flex align-items-center gap-2">
+                    <span class="text-warning" aria-label="{{ __(':rating of 5 stars', ['rating' => $entry->rating]) }}">{!! str_repeat('<span aria-hidden="true">★</span>', $entry->rating) !!}</span>
+                    <span class="small text-secondary ms-auto">{{ $entry->submitted_at->setTimezone($tenant->timezone)->translatedFormat('j M Y') }}@if ($entry->branch) · {{ $entry->branch->name }}@endif</span>
+                </div>
+                @if ($entry->comment)<p class="small mb-1 mt-1" style="white-space: pre-line">{{ $entry->comment }}</p>@endif
+                @foreach ($entry->responses as $response)
+                    <div class="border-start border-3 ps-2 mt-2 small">
+                        <div class="fw-bold">{{ __('Reply from :restaurant', ['restaurant' => $tenant->name]) }}</div>
+                        <div style="white-space: pre-line">{{ $response->response }}</div>
+                    </div>
+                @endforeach
+            </div>
+        </div>
+    @endforeach
+@endif
+
 <div class="card mb-3">
     <div class="card-header"><h2 class="card-title">{{ __('My details') }}</h2></div>
     <div class="card-body">

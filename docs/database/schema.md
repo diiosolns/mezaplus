@@ -785,11 +785,80 @@ remaining_points = 0`. Index `(expires_at, remaining_points)` for the expiry job
 `receipt_key` (normalised), `purchase_amount` NULL (> 0), `idempotency_key` (unique per restaurant), `redeemed_at`,
 `reversed_at`, `reversed_by`, `reversal_reason` (CHECK both or neither).
 
+## Phase 11 tables (analytics, feedback and platform operations — ADR-0021)
+
+Migrations `2026_12_15_100100_create_analytics_tables`, `..._100200_create_feedback_tables`,
+`..._100300_create_platform_operations_tables`. All additive and new. Restaurant tables have `tenant_id` and composite
+FKs `(tenant_id, x_id)` (restrict unless stated). Values are DECIMAL(18,2); times UTC.
+
+### analytics_daily (SRS §07.8) — T, rebuilt by jobs
+| Column | Type | Notes |
+|---|---|---|
+| branch_id | BIGINT NULL | composite FK to branches; NULL = whole-restaurant row |
+| branch_key | BIGINT, generated | `IFNULL(branch_id, 0)` (deviation, for the unique key) |
+| metric_date | DATE | restaurant's local day |
+| metric_code | VARCHAR(40) ascii | `MetricCatalog` code, e.g. `qr.scans`, `purchase.verified` |
+| dimension_key | VARCHAR(40) ascii | `''`, `qr:{id}`, `menu:{id}`, `category:{id}`, `item:{id}`, `campaign:{id}`, `reward:{id}`, `points`, `stamps` |
+| metric_value | DECIMAL(18,2) | only non-zero values are stored |
+| computed_at | TIMESTAMP | (deviation) |
+Unique `(tenant_id, metric_date, metric_code, branch_key, dimension_key)`; indexes `(tenant_id, metric_code,
+metric_date)` and `(metric_code, metric_date)` for platform usage.
+
+### report_exports — T (deviation: queued exports)
+`public_id`, `user_id` (cascade), `report`, `format` (csv/xlsx/pdf), `filters` JSON (dates, branch ids, campaign id),
+`status` (queued/running/ready/failed/expired), `row_count`, `file_path` (private disk), `file_size`, `error`,
+`completed_at`, `expires_at` (24 h). CHECK: a ready export has a file and a completion time.
+
+### scheduled_task_runs — platform (deviation: job heartbeat)
+`task` (unique), `expected_every_minutes`, `last_started_at` (queued by the scheduler), `last_finished_at`,
+`last_status` (success/failed), `last_duration_ms`, `last_error` (short, no payload), `last_success_at`.
+
+### customer_feedback (SRS §07.8) — T
+| Column | Type | Notes |
+|---|---|---|
+| public_id | CHAR(26) | ULID |
+| branch_id, customer_id | BIGINT NULL | composite FKs; NULL = whole restaurant / anonymous |
+| visitor_id, qr_code_id | BIGINT NULL | FK, null on delete |
+| rating | TINYINT | CHECK 1–5 |
+| comment | TEXT NULL | ≤ 1,000 characters; emptied on erasure and after 24 months |
+| wants_reply | BOOLEAN | CHECK only with a customer |
+| locale | VARCHAR(5) | `en`/`sw` |
+| status | VARCHAR(20) | new, read, responded, hidden, archived; CHECK hidden ⇔ `hidden_at` |
+| dedupe_key | CHAR(64) NULL | HMAC of restaurant, branch, local day and customer/browser; unique per restaurant |
+| submitted_at, read_at, responded_at, hidden_at, hidden_by, hidden_reason, comment_erased_at | | |
+
+### feedback_responses (SRS §07.8) — T
+`public_id`, `feedback_id` (composite FK), `user_id` (null on delete), `response` (≤ 2,000), `notified_at` (set when
+the reply was queued by e-mail).
+
+### review_links (SRS §07.8) — T
+`public_id`, `branch_id` NULL (composite FK), `provider` (google/tripadvisor/facebook/other), `label`, `url`
+(VARCHAR(500), CHECK `https://%`), `status` (active/inactive), `sort_order`.
+
+### platform_settings (SRS §07.5) — platform
+Unchanged since Phase 01 (`setting_key`, JSON `setting_value`).
+
+### platform_announcements (SRS §07.5) — platform
+`public_id`, `title` (120), `content` (plain text), `audience` (all/owners/plans), `plan_codes` JSON, `starts_at`,
+`ends_at` NULL (CHECK after start), `status` (draft/published/archived; published needs `published_at`),
+`created_by`. **platform_announcement_dismissals** (deviation): unique `(announcement_id, user_id)`, cascade.
+
+### support_tickets (SRS §07.5) — T
+`public_id`, `created_by`, `subject` (150), `priority` (low/normal/high/urgent), `status` (open, in_progress,
+waiting_on_restaurant, resolved, closed; CHECK closed ⇔ `closed_at`), `assigned_to` (platform user),
+`last_message_at`. **support_ticket_messages** (SRS §07.5): `ticket_id` (composite FK), `user_id`, `author_side`
+(restaurant/platform), `message`.
+
+### notification_templates (SRS §07.8)
+`tenant_id` NULL (platform template; per-restaurant templates postponed), `tenant_key` generated, `channel` (`mail`),
+`event_code`, `locale` (en/sw), `subject`, `content`, `updated_by`. Unique `(tenant_key, channel, event_code,
+locale)`.
+
 ## Coordination with later phases (additive only)
 | Phase | Adds | References |
 |---|---|---|
-| 11 | feedback, analytics read models | `customers`, `customer_visits`, `loyalty_transactions`, `loyalty_reward_redemptions`, `engagement_events`, feedback QR codes |
+| 12 | backups, monitoring, pilot data | all tables (read only); no schema change planned |
 
 ## Pending (later phases)
 
-Feedback tables are **not created yet**.
+No further SRS tables are pending.

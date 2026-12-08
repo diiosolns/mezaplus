@@ -1,0 +1,1 @@
+<span class="text-warning text-nowrap" title="{{ __(':rating of 5 stars', ['rating' => $rating]) }}"><span aria-hidden="true">{{ str_repeat('★', (int) $rating) }}{{ str_repeat('☆', 5 - (int) $rating) }}</span><span class="visually-hidden">{{ __(':rating of 5 stars', ['rating' => $rating]) }}</span></span>

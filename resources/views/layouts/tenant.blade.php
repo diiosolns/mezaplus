@@ -59,6 +59,7 @@
             <div class="container-xl">
                 @if ($currentTenant)
                     @include('partials.subscription-banner')
+                    @include('partials.announcements')
                 @endif
                 @include('partials.flash')
                 @yield('content')

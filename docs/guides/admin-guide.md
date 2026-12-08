@@ -306,7 +306,7 @@ need an account. Your customers are yours only: the same person at another resta
 - **Never ask a customer for their sign-in code.** Staff never need it; only the visit code is shown at the till.
 
 ## Loyalty: points, stamps and rewards (for restaurant owners, managers, marketing staff, branch managers and cashiers)
-Loyalty is in the plans that include *Loyalty points* or *Loyalty visits* (Business and Enterprise by default); with
+Loyalty is in the plans that include *Loyalty points* or *Loyalty visits* (Business and Premium by default); with
 another plan the **Loyalty** menu item is hidden. Customers need an account (see *Customers and visits*) to collect.
 
 ![Loyalty overview](../phases/10/screenshots/loyalty-overview.png)
@@ -354,6 +354,92 @@ another plan the **Loyalty** menu item is hidden. Customers need an account (see
 - **If something looks wrong:** the platform administrator can run `php artisan loyalty:reconcile`; it checks every
   balance against its history every night and reports differences without changing anything.
 - Points and stamps belong to one restaurant: they cannot be moved between customers or restaurants.
+
+## Reports and figures (for restaurant owners, managers, branch managers, marketing staff and analysts)
+Staff with *View reports* see **How your restaurant is doing** on the dashboard (last 7 or 30 days) and the full
+**Reports** page.
+
+![Reports](../phases/11/screenshots/reports.png)
+
+- **What the figures mean:** every tile has a short definition (hover over the ⓘ icon; screen readers read it aloud). A **QR scan** or a **portal
+  session** is never a visit: **verified visits** are only those staff record with a receipt. Money figures are
+  only what staff entered: **verified purchase value** (purchase amounts of verified visits, each receipt once) and
+  **discounts given** (voucher discounts at the till). They are not your total sales. Reversed visits and
+  redemptions are left out.
+- **Unique visitors** counts different browsers (browsers that ask not to be tracked are not counted). Visitors are
+  kept 90 days, so for older periods the page shows **visitor-days** instead. **Repeat verified customers** are
+  customers with two or more verified visits in the period; rates always say what they are out of.
+- **When figures update:** every hour, and again each night for the last three days and any day corrected later
+  (for example a reversed visit). Days follow the restaurant's time zone (Africa/Dar_es_Salaam by default).
+- **Filters:** period (7, 30, 90 days or chosen dates), branch and offer. **Advanced filters** (Business and
+  Premium) lets you tick several branches and choose dates older than 90 days, up to 366 days at a time. Staff
+  limited to some branches only ever see those branches.
+- **Tables:** daily figures, offers, menu items, QR codes and loyalty for everyone with *View reports*; **branch
+  comparison** and **staff activity** with Advanced analytics; **subscription history** for staff who may see the
+  subscription.
+- **Exports (Business and Premium, staff with *Export reports*):** **CSV**, **Excel** or **PDF** of the table you
+  are looking at. Small exports download at once. Large ones (over 5,000 rows) are prepared in the background and
+  appear under **Your exports** for 24 hours; only the person who asked can download them, and every export is
+  recorded in the audit log. Exports hold totals only, never customer names or contacts.
+
+## Customer feedback and review links (for restaurant owners, managers, branch managers and analysts)
+Customers rate their visit from 1 to 5 stars and may add a comment, from **Leave feedback** at the bottom of every
+portal page or from a **Feedback QR code**. Feedback works on every plan.
+
+![Feedback inbox](../phases/11/screenshots/feedback-inbox.png)
+
+- **Feedback QR code:** **QR codes → Create** and choose *Feedback*, for the whole restaurant or one branch (not a
+  table). Print it on receipts or table cards.
+- **Read and reply (*Reply to feedback*):** **Feedback** lists new, read and responded feedback, with filters for
+  branch, rating and status. Opening one marks it read. Write a **reply**: it appears in the customer's account, and
+  it is e-mailed only if the customer ticked *E-mail me a reply* and verified their address. Anonymous feedback
+  cannot be answered; the reply is kept for your team.
+- **Spam:** **Hide as spam** removes it from the list and the figures; **Restore** brings it back. **Archive** files
+  it away. All of these are recorded in the audit log. Branch staff only see their branches.
+- **Review links (owners and managers with *Manage settings*):** **Feedback → Review links and settings**. Add your
+  Google, Tripadvisor, Facebook or other review page (the full `https://` address). After leaving feedback, **every**
+  customer sees these links, whatever rating they gave. Never offer rewards for reviews or ask only happy customers
+  to review you.
+- **E-mail on new feedback:** staff who can reply get an e-mail for each new feedback; switch it off on the same
+  page. Branch staff are only told about their branches.
+- **Privacy:** feedback is private to your restaurant and never published. When a customer deletes their data the
+  comment is removed and only the rating stays; after 24 months every comment is removed automatically.
+
+## Support and announcements (for restaurant owners and managers)
+- **Ask the MezaPlus team:** **Support** in the menu. Owners and staff who manage settings can open a ticket; all
+  staff can read them. Write text only: never send passwords or customer contact details. MezaPlus support can read
+  your tickets and your restaurant details to help you, and each time they do it is recorded in your **Audit log**.
+  Support never signs in as you.
+- **Announcements** from MezaPlus appear at the top of the workspace (for example planned maintenance); **Dismiss**
+  hides one for you.
+- **Audit log (owners and managers):** **Audit log** shows who did what in your restaurant (offers, vouchers,
+  visits, loyalty corrections, exports, support access). It cannot be changed or deleted.
+
+## Platform operations (for platform administrators and support)
+![Platform health](../phases/11/screenshots/platform-health.png)
+
+- **Who can do what:** owners everything; administrators everything except retrying or deleting failed jobs;
+  support staff the support tickets and the health page.
+- **Dashboard and Analytics:** restaurants by status, subscriptions by plan, **contracted monthly value** (what
+  active subscriptions are priced at, trials excluded) and **confirmed payments this month** (money actually
+  recorded) — two different numbers, never added together. Usage comes from the daily figures; no customer data is
+  shown.
+- **Announcements:** **Announcements → New announcement**. Plain text, an audience (everyone, restaurant owners only
+  or chosen plans) and dates (in Africa/Dar_es_Salaam time). It stays a draft until you **Publish** it from the
+  list; **Archive** ends it.
+- **Support:** **Support** lists tickets (open, assigned to you, all). Opening one is recorded in that restaurant's
+  audit log. Reply, assign to a support colleague, change priority and status. There is no way to sign in as a
+  restaurant user.
+- **Audit log:** every entry, filterable by restaurant address, action, person and dates.
+- **Health:** each scheduled task with when it was last queued and finished; *Overdue* means it has not succeeded
+  within twice its interval plus 10 minutes — check that the two cron jobs (scheduler and queue worker) are running.
+  It also shows waiting jobs and **failed jobs** (never their contents). Platform owners can **Retry** or **Delete**
+  a failed job; both are recorded in the audit log.
+- **E-mail templates:** **Settings → E-mail templates** edits the subject and text of the four operational e-mails
+  in English and Swahili (placeholders in braces); **Use the built-in text** goes back to the default.
+- **Rebuilding figures:** after restoring data or fixing a bug, run
+  `php artisan analytics:rebuild 2026-11-01 2026-11-30 --tenant=restaurant-address` (all restaurants without
+  `--tenant`). Days older than 90 days get fewer unique visitors, because visitor ids are deleted after 90 days.
 
 ## Language and theme
 Visitors switch language (EN/SW) and theme (light/dark/system) from the top bar; signed-in users' choices are saved

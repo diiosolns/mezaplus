@@ -1,9 +1,13 @@
 <?php
 
+use App\Http\Controllers\Platform\AnnouncementController;
 use App\Http\Controllers\Platform\BillingController;
 use App\Http\Controllers\Platform\DashboardController;
+use App\Http\Controllers\Platform\NotificationTemplateController;
+use App\Http\Controllers\Platform\OperationsController;
 use App\Http\Controllers\Platform\PlanController;
 use App\Http\Controllers\Platform\SettingsController;
+use App\Http\Controllers\Platform\SupportController;
 use App\Http\Controllers\Platform\TenantController;
 use App\Http\Controllers\Platform\TenantStatusController;
 use App\Http\Controllers\Platform\UserController;
@@ -12,8 +16,8 @@ use Illuminate\Support\Facades\Route;
 /*
 | Platform administration (SRS §09.1): prefix /platform, names platform.*.
 | Middleware (bootstrap/app.php): web, auth, active, verified, platform.
-| Each action is authorized by its platform.* permission. Further SRS §09.1 routes
-| (analytics, audit-logs) are added by the phases that implement them.
+| Each action is authorized by its platform.* permission. Analytics, audit log,
+| announcements, support, health and e-mail templates since Phase 11 (ADR-0021).
 */
 Route::get('/dashboard', DashboardController::class)->name('dashboard');
 Route::get('/settings', [SettingsController::class, 'index'])->name('settings.index');
@@ -51,3 +55,25 @@ Route::middleware('throttle:billing')->group(function (): void {
 Route::get('/invoices', [BillingController::class, 'invoices'])->name('invoices.index');
 Route::get('/invoices/{billingInvoice}', [BillingController::class, 'invoice'])->name('invoices.show');
 Route::get('/payments', [BillingController::class, 'payments'])->name('payments.index');
+
+// Platform operations (ADR-0021 §14–19).
+Route::get('/analytics', [OperationsController::class, 'analytics'])->name('analytics');
+Route::get('/audit-logs', [OperationsController::class, 'auditLogs'])->name('audit-logs.index');
+Route::get('/health', [OperationsController::class, 'health'])->name('health');
+Route::post('/health/failed-jobs/{uuid}/retry', [OperationsController::class, 'retry'])->where('uuid', '[0-9a-f-]{36}')->name('health.retry');
+Route::delete('/health/failed-jobs/{uuid}', [OperationsController::class, 'forget'])->where('uuid', '[0-9a-f-]{36}')->name('health.forget');
+
+Route::get('/announcements', [AnnouncementController::class, 'index'])->name('announcements.index');
+Route::get('/announcements/create', [AnnouncementController::class, 'create'])->name('announcements.create');
+Route::post('/announcements', [AnnouncementController::class, 'store'])->name('announcements.store');
+Route::get('/announcements/{announcement}', [AnnouncementController::class, 'edit'])->name('announcements.edit');
+Route::put('/announcements/{announcement}', [AnnouncementController::class, 'update'])->name('announcements.update');
+Route::post('/announcements/{announcement}/publish', [AnnouncementController::class, 'publish'])->name('announcements.publish');
+Route::post('/announcements/{announcement}/archive', [AnnouncementController::class, 'archive'])->name('announcements.archive');
+
+Route::get('/support', [SupportController::class, 'index'])->name('support.index');
+Route::get('/support/{ticket}', [SupportController::class, 'show'])->where('ticket', '[0-9A-Z]{26}')->name('support.show');
+Route::post('/support/{ticket}', [SupportController::class, 'update'])->where('ticket', '[0-9A-Z]{26}')->middleware('throttle:support')->name('support.update');
+
+Route::get('/settings/notifications', [NotificationTemplateController::class, 'index'])->name('settings.notifications');
+Route::put('/settings/notifications/{event}/{locale}', [NotificationTemplateController::class, 'update'])->where(['event' => '[a-z_.]{3,40}', 'locale' => 'en|sw'])->name('settings.notifications.update');

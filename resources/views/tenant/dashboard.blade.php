@@ -12,6 +12,11 @@
         </div>
     </div>
 @endif
+@can('reports.view')
+    @if ($tenant->status === \App\Enums\Tenancy\TenantStatus::Active)
+        <div class="mb-3"><livewire:tenant.analytics.dashboard-metrics /></div>
+    @endif
+@endcan
 <div class="row row-cards">
     <div class="col-lg-8">
         <livewire:tenant.setup-checklist />

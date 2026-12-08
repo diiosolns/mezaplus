@@ -85,6 +85,35 @@ class ScanTrackingService
     }
 
     /**
+     * Offers shown in a list (ADR-0021 §1 offer.impressions): one event per offer listed,
+     * at most 50, recorded server-side when the list is rendered.
+     *
+     * @param  list<int>  $campaignIds
+     */
+    public function recordImpressions(Tenant $tenant, ?Branch $branch, array $campaignIds, Request $request): void
+    {
+        $campaignIds = array_slice(array_values(array_unique($campaignIds)), 0, 50);
+        if ($campaignIds === []) {
+            return;
+        }
+        $this->safely('qr.impression_tracking_failed', function () use ($tenant, $branch, $campaignIds, $request): void {
+            $device = DeviceType::fromUserAgent($request->userAgent());
+            if ($device === DeviceType::Bot) {
+                return;
+            }
+            $this->context->run($tenant, function () use ($tenant, $branch, $campaignIds, $request, $device): void {
+                $visitor = $this->visitor($tenant, $request, $device, $branch?->id);
+                $now = now();
+                EngagementEvent::query()->insert(array_map(fn (int $id): array => [
+                    'tenant_id' => $tenant->id, 'visitor_id' => $visitor?->id, 'customer_id' => $visitor?->customer_id,
+                    'branch_id' => $branch?->id, 'event_type' => EngagementEventType::OfferImpression->value,
+                    'subject_type' => 'campaign', 'subject_id' => $id, 'occurred_at' => $now,
+                ], $campaignIds));
+            });
+        });
+    }
+
+    /**
      * This browser's existing visitor session at the restaurant, without creating one or
      * recording anything (used to link a claimed voucher). Null when tracking is not allowed.
      */

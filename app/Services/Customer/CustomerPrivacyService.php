@@ -10,6 +10,7 @@ use App\Models\Customer\Customer;
 use App\Models\Customer\CustomerConsent;
 use App\Models\Customer\CustomerVerificationChallenge;
 use App\Models\Customer\CustomerVisit;
+use App\Models\Feedback\CustomerFeedback;
 use App\Models\Loyalty\LoyaltyAccount;
 use App\Models\Loyalty\LoyaltyRewardClaim;
 use App\Models\Loyalty\LoyaltyTransaction;
@@ -105,6 +106,12 @@ class CustomerPrivacyService
                             'claimed_at' => $date($c->claimed_at), 'expires_at' => $date($c->expires_at), 'redeemed_at' => $date($c->redeemed_at),
                         ])->all(),
                 ])->all(),
+            // Feedback (ADR-0021 §9): what the customer wrote and the restaurant's replies.
+            'feedback' => CustomerFeedback::query()->where('customer_id', $customer->id)->with(['branch', 'responses'])->orderBy('id')->get()
+                ->map(fn (CustomerFeedback $f): array => [
+                    'branch' => $f->branch?->name, 'rating' => $f->rating, 'comment' => $f->comment, 'submitted_at' => $date($f->submitted_at),
+                    'replies' => $f->responses->map(fn ($r): array => ['reply' => $r->response, 'at' => $date($r->created_at)])->all(),
+                ])->all(),
         ];
 
         $this->audit->record('customer.exported', $customer, ['by' => $actor !== null ? self::BY_STAFF : self::BY_CUSTOMER],
@@ -150,6 +157,10 @@ class CustomerPrivacyService
                 app(LoyaltyLedgerService::class)->forfeit($account, $actor);
                 $account->forceFill(['status' => AccountStatus::Closed, 'closed_at' => $now])->save();
             }
+            // Feedback (ADR-0021 §21): the rating stays for the reports, the comment is emptied.
+            CustomerFeedback::query()->where('customer_id', $locked->id)->update([
+                'comment' => null, 'comment_erased_at' => $now, 'wants_reply' => false, 'updated_at' => $now,
+            ]);
             NotificationLog::query()->where('tenant_id', $locked->tenant_id)->where('recipient_type', 'customer')
                 ->where('recipient_id', $locked->id)->update(['destination_hint' => null]);
 

@@ -2,7 +2,56 @@
 
 All notable changes are recorded here. Versions follow the phase delivery plan (SRS §15).
 
-## Phase 10: Points, visit stamps and rewards — ready for review (not merged)
+## Phase 11: Analytics, feedback and platform operations — ready for review (not merged)
+
+### Added
+- Daily analytics (ADR-0021 §1–4): `analytics_daily` per restaurant, local day, branch and dimension, recomputed from
+  the source tables in one transaction under a per-day lock (`AnalyticsService::aggregateDaily()`); hourly job for
+  today and yesterday, nightly job for the last 3 days and any day corrected later; `php artisan analytics:rebuild
+  {from} {to} {--tenant=}`. A metric catalogue with a definition for every figure. Scans, unique visitors, portal
+  sessions, menu/category/item views, offer impressions and views, vouchers claimed/redeemed/expired, discounts
+  given, new verified customers, verified visits, verified purchase value, loyalty units and rewards, feedback.
+- New portal events: category taps (`category_view`, same-site beacon, `throttle:portal-beacon`) and offer
+  impressions (`offer_impression`).
+- Workspace dashboard **How your restaurant is doing** (Livewire `DashboardMetrics`, 7/30 days) and **Reports**
+  (Livewire `AnalyticsDashboard`): period, branch and offer filters, advanced modal, chart, daily/offers/menu
+  items/QR codes/loyalty tables; branch comparison and staff activity with `analytics.advanced`; subscription
+  history. Starter shows the last 90 days. Branch-limited staff see only their branches.
+- Exports (`reports.export` feature and permission): CSV with formula-injection protection, Excel (ZipArchive) and
+  PDF (Phase 07 writer), no new packages. Up to 5,000 rows download at once; larger CSV/Excel exports are queued to
+  private storage for the requester only and deleted after 24 hours (`CleanupReportExportsJob`); audited.
+- Customer feedback (ADR-0021 §9–12): `/r/{slug}/feedback` with rating, comment and branch, signed form token,
+  same-site check, 10 per IP per hour, one per browser or customer, branch and day; thank-you page with the
+  restaurant's review links for everyone (no review gating, no reward); **Feedback QR** type; *My feedback* with
+  replies on the customer's account. Staff inbox with filters, replies (`feedback.respond`), hide/restore/archive,
+  review links and the new-feedback e-mail switch. Reply e-mails only with the customer's consent and a verified
+  address.
+- Platform operations (ADR-0021 §13–19): permissions `platform.analytics.view`, `platform.announcements.manage`,
+  `platform.support.view`, `platform.support.manage`, `platform.health.view`, `platform.jobs.manage`; platform
+  dashboard figures and **Analytics** (contracted monthly value and confirmed payments kept apart, no customer
+  data); **Announcements** with audience and dates, dismissible workspace banner; **Support** tickets (text only,
+  platform access recorded in the restaurant's audit log); **Audit log** screens for the platform and each
+  restaurant (`audit_logs.view`); **Health** with scheduled-task heartbeat (`scheduled_task_runs`), queue backlog and
+  failed jobs (retry/delete audited); **E-mail templates** (EN/SW) for four operational e-mails sent after commit
+  and logged in `notification_logs`.
+- Retention: feedback older than 24 months keeps only its rating (`ApplyFeedbackRetentionJob`, daily 04:30).
+- 3 additive migrations (12 tables), `config/operations.php`, rate limiters `portal-beacon`, `feedback`, `exports`
+  and `support`, ~400 Swahili strings, 41 new tests (real MySQL/MariaDB concurrency for feedback dedupe and reruns).
+
+### Changed
+- Erasing a customer empties their feedback comments (ratings stay); the data export includes feedback.
+- Opening a restaurant on the platform is recorded in its audit log (`support.tenant_viewed`).
+- CSV cells such as `-1,200` are treated as numbers, not formulas.
+- The administrator guide named the paid plans "Business and Enterprise"; they are Business and Premium.
+
+### Fixed
+- Portal pages with forms (account sign-in, loyalty join and claim since Phases 09–10, feedback) were sent with
+  `Referrer-Policy: no-referrer`, so browsers posted their forms with `Origin: null` and the same-origin check refused
+  them (403). They now use `same-origin`; other sites still get no referrer. Found in the browser walkthrough; the
+  HTTP tests had set the Origin header themselves.
+- Filled stars (ratings) used an icon missing from the icon font; they are now plain ★ characters.
+
+## Phase 10: Points, visit stamps and rewards — merged 2026-12-08 (`6ed61cf`)
 
 ### Added
 - Loyalty programmes (ADR-0020): one live programme per restaurant, **points** (TZS spend unit × rate, minimum spend)

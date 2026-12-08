@@ -11,6 +11,7 @@ use App\Http\Requests\Platform\StoreTenantRequest;
 use App\Models\Audit\ActivityLog;
 use App\Models\Billing\SubscriptionPlan;
 use App\Models\Tenancy\Tenant;
+use App\Services\Audit\AuditService;
 use App\Services\Tenancy\TenantRegistrationService;
 use App\Support\Locales;
 use Illuminate\Http\RedirectResponse;
@@ -60,6 +61,9 @@ class TenantController extends Controller
     public function show(Tenant $tenant): View
     {
         Gate::authorize('platform.tenants.view');
+        // Support access (ADR-0021 §16): a platform view of a restaurant is recorded in that
+        // restaurant's own audit log.
+        app(AuditService::class)->record('support.tenant_viewed', $tenant, ['by' => 'platform'], tenantId: $tenant->id);
 
         $tenant->loadCount(['branches', 'menus', 'memberships']);
 

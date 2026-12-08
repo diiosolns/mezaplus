@@ -6,6 +6,7 @@ use App\Enums\Qr\EngagementEventType;
 use App\Enums\Tenancy\BranchStatus;
 use App\Http\Controllers\Controller;
 use App\Models\Menu\Menu;
+use App\Models\Menu\MenuCategory;
 use App\Models\Menu\MenuItem;
 use App\Models\Tenancy\Branch;
 use App\Models\Tenancy\Tenant;
@@ -15,6 +16,7 @@ use App\Services\Qr\PublicPortal;
 use App\Services\Qr\ScanTrackingService;
 use App\Services\Restaurant\BranchHoursService;
 use App\Services\Restaurant\BrandingService;
+use App\Support\TenantContext;
 use Closure;
 use Illuminate\Http\Request;
 use Symfony\Component\HttpFoundation\Response;
@@ -107,6 +109,30 @@ class PortalController extends Controller
 
             return $this->view('customer.item', $tenant, $branch, $locale, $found);
         });
+    }
+
+    /**
+     * POST /r/{restaurant}/beacon/category (ADR-0021 §1): a category chip was tapped. Same-site
+     * only, rate limited, no body but the category's public id; answers 204 whatever happens
+     * (except another site, 403) so it reveals nothing. Bots, DNT and GPC are handled by
+     * ScanTrackingService as for every view.
+     */
+    public function categoryView(Request $request, string $restaurant): Response
+    {
+        $this->boot();
+        if (! $this->sameOrigin($request)) {
+            return response()->noContent(403);
+        }
+        $tenant = $this->portal->tenant($restaurant);
+        $category = $request->input('category');
+        if ($tenant !== null && $this->portal->visible($tenant) && is_string($category) && preg_match('/^[0-9A-Z]{26}$/', $category) === 1) {
+            $id = app(TenantContext::class)->run($tenant, fn () => MenuCategory::query()->where('public_id', $category)->where('status', 'active')->value('id'));
+            if ($id !== null) {
+                $this->tracking->recordView($tenant, $this->portal->branch($request, $tenant), EngagementEventType::CategoryView, 'menu_category', (int) $id, $request);
+            }
+        }
+
+        return response()->noContent()->withHeaders(['Cache-Control' => 'no-store']);
     }
 
     /**

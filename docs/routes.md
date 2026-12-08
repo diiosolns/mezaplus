@@ -88,8 +88,29 @@ Phase 04 billing routes (ADR-0014). `{plan}` binds `subscription_plans.public_id
 | POST | `/platform/payments/{billingPayment}/reject` | `platform.payments.reject` (`reason`) | `platform.billing.manage` |
 | PUT | `/platform/settings/billing` | `platform.settings.billing` (`payment_instructions`) | `platform.settings.manage` |
 
-Platform routes bind tenants by ULID `public_id` (never by slug or numeric id). Other SRS §09.1 platform routes
-(analytics, audit-logs) are added by the phases that implement them.
+Phase 11 platform routes (ADR-0021 §13–19). Each controller action checks its platform permission again
+(`Gate::authorize`); `{announcement}` and `{ticket}` are ULID `public_id`s.
+
+| Method | URI | Name | Requirement / notes |
+|---|---|---|---|
+| GET | `/platform/dashboard` | `platform.dashboard` | `platform.access`; figures only with `platform.analytics.view` |
+| GET | `/platform/analytics` | `platform.analytics` | `platform.analytics.view`; restaurants, subscriptions, contracted value, confirmed payments, 30-day usage |
+| GET | `/platform/audit-logs` | `platform.audit-logs.index` | `platform.audit.view`; `tenant` (slug), `action` (prefix), `actor`, `from`, `to` |
+| GET | `/platform/health` | `platform.health` | `platform.health.view`; scheduled tasks, backlog, failed jobs (no payloads) |
+| POST | `/platform/health/failed-jobs/{uuid}/retry` | `platform.health.retry` | `platform.jobs.manage`; audited `platform.job_retried` |
+| DELETE | `/platform/health/failed-jobs/{uuid}` | `platform.health.forget` | `platform.jobs.manage`; audited `platform.job_deleted` |
+| GET | `/platform/announcements` | `platform.announcements.index` | `platform.announcements.manage` |
+| GET | `/platform/announcements/create`, `/{announcement}` | `platform.announcements.create` / `.edit` | `platform.announcements.manage` |
+| POST, PUT | `/platform/announcements`, `/{announcement}` | `platform.announcements.store` / `.update` | `platform.announcements.manage`; `title` ≤ 120, `content` ≤ 2,000 plain text, `audience` (`all`/`owners`/`plans`), `plans[]`, `starts_at`, `ends_at` (display time zone) |
+| POST | `/platform/announcements/{announcement}/publish`, `/archive` | `platform.announcements.publish` / `.archive` | `platform.announcements.manage`; drafts only are published |
+| GET | `/platform/support` | `platform.support.index` | `platform.support.view`; `status`, `mine=1` |
+| GET | `/platform/support/{ticket}` | `platform.support.show` | `platform.support.view`; audited in the restaurant as `support.ticket_viewed` |
+| POST | `/platform/support/{ticket}` | `platform.support.update` | `platform.support.manage`, `throttle:support`; `message`, `status`, `priority`, `assign` (platform support user) |
+| GET | `/platform/settings/notifications` | `platform.settings.notifications` | `platform.settings.manage` |
+| PUT | `/platform/settings/notifications/{event}/{locale}` | `platform.settings.notifications.update` | `platform.settings.manage`; `subject`, `content` or `reset=1`; locale `en`/`sw` |
+
+Opening a restaurant (`platform.tenants.show`) is audited in that restaurant as `support.tenant_viewed`.
+Platform routes bind tenants by ULID `public_id` (never by slug or numeric id).
 
 ## Restaurant workspace (SRS §09.2; prefix `/app/{tenant}`, names `tenant.*`)
 Group middleware (`bootstrap/app.php`): `web`, `auth`, `active`, `verified`, `tenant.resolve`, `tenant.membership`.
@@ -284,6 +305,30 @@ scope. Responses of the JSON routes: 200/201, 403 (permission, branch, plan), 40
 | POST | `/loyalty/redeem` | `tenant.loyalty.redeem` | `loyalty.redeem`, `throttle:loyalty-staff`; `code`, `branch`, `receipt`, `amount`, idempotency key; JSON; outside `subscription.active` |
 | POST | `/loyalty/redemptions/{redemption}/reverse` | `tenant.loyalty.redemptions.reverse` | `loyalty.adjust`; `reason` 5–255; within 7 days; voids the claim and refunds |
 
+Phase 11 routes (ADR-0021). Reports sit in `subscription.active` (restricted restaurants see their old figures
+only after reactivation); feedback, support, announcements and the audit log sit in `tenant.active` without it, so
+customers keep being heard and a restricted restaurant can reach support. `{feedback}`, `{link}`, `{ticket}`,
+`{export}`, `{announcement}` are ULID `public_id`s bound inside the tenant.
+
+| Method | URI (after `/app/{tenant}`) | Name | Route middleware / notes |
+|---|---|---|---|
+| GET | `/reports` | `tenant.reports.index` | `reports.view`; Livewire `AnalyticsDashboard` (`period`, `from`, `to`, `branch`, `branches[]`, `campaign`, `report` in the query string) |
+| POST | `/reports/export` | `tenant.reports.export` | `reports.export`, `throttle:exports` (10/min per user); `report`, `format` (`csv`/`xlsx`/`pdf`) and the filters; file or 303 "being prepared" |
+| GET | `/reports/exports/{export}` | `tenant.reports.exports.download` | `reports.export`, `throttle:downloads`; requester only (404 otherwise); `no-store, private` |
+| GET | `/feedback` | `tenant.feedback.index` | `feedback.view`; `status`, `rating`, `branch` (public id) filters; hidden and archived only when chosen; branch scope |
+| GET | `/feedback/{feedback}` | `tenant.feedback.show` | `feedback.view`; marks new feedback read |
+| POST | `/feedback/{feedback}/responses` | `tenant.feedback.respond` | `feedback.respond`; `response` ≤ 2,000; e-mail only with the customer's consent |
+| POST | `/feedback/{feedback}/hide`, `/restore`, `/archive` | `tenant.feedback.hide` / `.restore` / `.archive` | `feedback.respond`; `reason` for hide; audited |
+| GET | `/feedback/review-links` | `tenant.feedback.links.index` | `settings.manage` |
+| POST, PUT, DELETE | `/feedback/review-links`, `/{link}` | `tenant.feedback.links.store` / `.update` / `.destroy` | `settings.manage`; `provider`, `url` (https), `label`, `branch`, `status`, `sort_order`; audited |
+| PUT | `/feedback/settings` | `tenant.feedback.settings` | `settings.manage`; `notify` 0/1 |
+| GET | `/support` | `tenant.support.index` | any active member |
+| POST | `/support` | `tenant.support.store` | owner or `settings.manage`, `throttle:support`; `subject`, `message`, `priority` |
+| GET | `/support/{ticket}` | `tenant.support.show` | any active member |
+| POST | `/support/{ticket}/messages` | `tenant.support.reply` | owner or `settings.manage`, `throttle:support`; `message` |
+| POST | `/announcements/{announcement}/dismiss` | `tenant.announcements.dismiss` | any member; per user |
+| GET | `/audit-logs` | `tenant.audit-logs.index` | `audit_logs.view`; this restaurant only; `action`, `actor`, `from`, `to` |
+
 Reactivating an employee or branch, inviting, adding, creating or reactivating a QR code, creating, duplicating or restoring a menu item, and publishing or resuming a campaign are quota-checked (`FeatureAccessService::reserve()`), so they
 are refused while restricted or over the plan limit, with an explanatory message. Feature-gated module routes added later
 use `feature:<code>` (403 when the plan lacks it).
@@ -334,7 +379,13 @@ the `mezaplus_lang` cookie).
 | POST | `/r/{restaurant}/loyalty/rewards/{reward}/claim` | `customer.loyalty.claim.store` | `throttle:loyalty-member` | Signed in, form token `loyalty-claim`, `idempotency_key`; deducts and issues the voucher; 303 to the voucher page |
 | GET | `/r/{restaurant}/loyalty/claims/{claim}` | `customer.loyalty.claim` | `throttle:portal` | The owner's reward voucher (code while usable); 404 for anyone else; `no-store`, `no-referrer`; reachable while restricted |
 
+| POST | `/r/{restaurant}/beacon/category` | `customer.beacon.category` | `throttle:portal-beacon` (60/min per IP) | Same-site Origin (else 403); `category` public id; records a `category_view`; always 204 |
+| GET | `/r/{restaurant}/feedback` | `customer.feedback` | `throttle:portal` | Rating, comment, branch, reply-by-e-mail for signed-in customers with a verified address; sets the form nonce; `no-store`, `noindex`; reachable while restricted |
+| POST | `/r/{restaurant}/feedback` | `customer.feedback.store` | `throttle:feedback` (10/hour per IP) | Form token `feedback`, same-site Origin; `rating` 1–5, `comment` ≤ 1,000, `branch` (slug), `wants_reply`, `qr`; 303 to the thank-you page (also for a second feedback the same day); 419 token, 403 origin, 422 validation |
+| GET | `/r/{restaurant}/feedback/thanks` | `customer.feedback.thanks` | `throttle:portal` | Thank you and the review links, for every rating |
+
 `/q/{token}` of an **offer** code redirects to `customer.offers.show` while the offer is live, otherwise to the menu.
 A **loyalty** code redirects to `customer.loyalty` (the plan feature is checked when the code is created).
+A **feedback** code redirects to `customer.feedback` (with its branch), also while the menu is hidden.
 Tests assert the customer routes are exactly this set (each POST with its own limiter), all throttled, all `/r/` routes with `customer.session`, and without the `web`
 group, and that every `tenant.*` route carries the tenant middleware.
