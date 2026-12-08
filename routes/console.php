@@ -6,6 +6,9 @@ use App\Jobs\Campaign\ExpireCouponsJob;
 use App\Jobs\Campaign\ProcessCampaignSchedulesJob;
 use App\Jobs\Customer\CleanupExpiredVerificationCodesJob;
 use App\Jobs\Customer\EraseInactiveCustomersJob;
+use App\Jobs\Loyalty\ExpireLoyaltyPointsJob;
+use App\Jobs\Loyalty\ExpireRewardClaimsJob;
+use App\Jobs\Loyalty\ReconcileLoyaltyJob;
 use App\Jobs\Qr\CleanupExpiredVisitorSessionsJob;
 use Illuminate\Foundation\Inspiring;
 use Illuminate\Support\Facades\Artisan;
@@ -29,3 +32,8 @@ Schedule::job(new ExpireCouponsJob)->everyFiveMinutes()->withoutOverlapping()->n
 // Customers (ADR-0019 §8): expired codes and sessions hourly; retention of inactive customers.
 Schedule::job(new CleanupExpiredVerificationCodesJob)->hourly()->withoutOverlapping()->name('customers:cleanup-verification-codes');
 Schedule::job(new EraseInactiveCustomersJob)->dailyAt('03:40')->withoutOverlapping()->name('customers:erase-inactive');
+
+// Loyalty (ADR-0020 §8, §11, §19).
+Schedule::job(new ExpireLoyaltyPointsJob)->hourly()->withoutOverlapping()->name('loyalty:expire-points');
+Schedule::job(new ExpireRewardClaimsJob)->everyFiveMinutes()->withoutOverlapping()->name('loyalty:expire-reward-claims');
+Schedule::job(new ReconcileLoyaltyJob)->dailyAt('04:10')->withoutOverlapping()->name('loyalty:reconcile');

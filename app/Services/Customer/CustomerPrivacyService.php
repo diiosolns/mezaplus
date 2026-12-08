@@ -3,17 +3,23 @@
 namespace App\Services\Customer;
 
 use App\Enums\Customer\CustomerStatus;
+use App\Enums\Loyalty\AccountStatus;
 use App\Exceptions\Customer\CustomerRejected;
 use App\Models\Campaign\Coupon;
 use App\Models\Customer\Customer;
 use App\Models\Customer\CustomerConsent;
 use App\Models\Customer\CustomerVerificationChallenge;
 use App\Models\Customer\CustomerVisit;
+use App\Models\Loyalty\LoyaltyAccount;
+use App\Models\Loyalty\LoyaltyRewardClaim;
+use App\Models\Loyalty\LoyaltyTransaction;
 use App\Models\Notification\NotificationLog;
 use App\Models\Qr\VisitorSession;
 use App\Models\User;
 use App\Services\Access\TenantAccessService;
 use App\Services\Audit\AuditService;
+use App\Services\Loyalty\LoyaltyLedgerService;
+use App\Services\Loyalty\LoyaltyRewardService;
 use App\Support\TenantContext;
 use Illuminate\Support\Facades\DB;
 
@@ -83,6 +89,22 @@ class CustomerPrivacyService
                     'offer' => $c->campaign?->title, 'status' => $c->effectiveStatus()->value, 'claimed_at' => $date($c->claimed_at),
                     'expires_at' => $date($c->expires_at), 'redeemed_at' => $date($c->redeemed_at),
                 ])->all(),
+            // Loyalty (ADR-0020 §18): accounts, the full ledger and reward vouchers (codes excluded).
+            'loyalty' => LoyaltyAccount::query()->where('customer_id', $customer->id)->with('program')->orderBy('id')->get()
+                ->map(fn (LoyaltyAccount $a): array => [
+                    'programme' => $a->program?->name, 'membership_number' => $a->membership_number, 'status' => $a->status->value,
+                    'points' => $a->points_balance, 'stamps' => $a->stamps_balance, 'joined_at' => $date($a->enrolled_at),
+                    'history' => LoyaltyTransaction::query()->where('account_id', $a->id)->orderBy('id')->get()
+                        ->map(fn (LoyaltyTransaction $t): array => [
+                            'type' => $t->transaction_type->value, 'unit' => $t->unit_type->value, 'amount' => $t->amount,
+                            'balance_after' => $t->balance_after, 'at' => $date($t->occurred_at),
+                        ])->all(),
+                    'rewards' => LoyaltyRewardClaim::query()->where('account_id', $a->id)->with('reward')->orderBy('id')->get()
+                        ->map(fn (LoyaltyRewardClaim $c): array => [
+                            'reward' => $c->reward?->name, 'units' => $c->units_spent, 'status' => $c->status->value,
+                            'claimed_at' => $date($c->claimed_at), 'expires_at' => $date($c->expires_at), 'redeemed_at' => $date($c->redeemed_at),
+                        ])->all(),
+                ])->all(),
         ];
 
         $this->audit->record('customer.exported', $customer, ['by' => $actor !== null ? self::BY_STAFF : self::BY_CUSTOMER],
@@ -121,6 +143,13 @@ class CustomerPrivacyService
             $this->sessions->endAll($locked);
             CustomerVerificationChallenge::query()->where(fn ($q) => $q->where('customer_id', $locked->id)->orWhereIn('destination_hash', $hashes))->delete();
             VisitorSession::query()->where('customer_id', $locked->id)->update(['customer_id' => null]);
+            // Loyalty (ADR-0020 §18): open reward vouchers cancelled, balance forfeited through the
+            // ledger (it stays append-only), account closed. Lock order customer → account.
+            foreach (LoyaltyAccount::query()->where('customer_id', $locked->id)->where('status', AccountStatus::Active->value)->orderBy('id')->lockForUpdate()->get() as $account) {
+                app(LoyaltyRewardService::class)->voidForClosedAccount($account);
+                app(LoyaltyLedgerService::class)->forfeit($account, $actor);
+                $account->forceFill(['status' => AccountStatus::Closed, 'closed_at' => $now])->save();
+            }
             NotificationLog::query()->where('tenant_id', $locked->tenant_id)->where('recipient_type', 'customer')
                 ->where('recipient_id', $locked->id)->update(['destination_hint' => null]);
 

@@ -259,6 +259,18 @@ class QRCodeService
         if (! empty($data['campaign'])) {
             throw new QrRuleViolation(__('Only an offer code can point at an offer.'), 'campaign');
         }
+        if ($type === QrCodeType::Loyalty) {
+            // A loyalty code opens the loyalty page of the whole restaurant (ADR-0020 §17).
+            $tenant = $this->context->tenantOrFail('loyalty QR code');
+            if (! $this->features->enabled($tenant, 'loyalty.points.enabled') && ! $this->features->enabled($tenant, 'loyalty.visits.enabled')) {
+                throw new QrRuleViolation(__('Your plan does not include loyalty.'), 'type');
+            }
+            if (! empty($data['branch']) || ! empty($data['table'])) {
+                throw new QrRuleViolation(__('A loyalty code cannot point at a branch or table.'), 'type');
+            }
+
+            return [$type, null, null, null];
+        }
 
         if (! $type->needsBranch()) {
             if (! empty($data['branch']) || ! empty($data['table'])) {
@@ -319,6 +331,7 @@ class QRCodeService
             QrCodeType::Table => mb_substr($branch?->name.' · '.__('Table :number', ['number' => $table?->table_number]), 0, 80),
             QrCodeType::Branch => mb_substr((string) $branch?->name, 0, 80),
             QrCodeType::Campaign => mb_substr(__('Offer').' · '.$campaign?->name, 0, 80),
+            QrCodeType::Loyalty => __('Loyalty programme'),
             default => __('Restaurant menu'),
         };
     }

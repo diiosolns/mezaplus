@@ -6,8 +6,8 @@ use Illuminate\Contracts\Events\ShouldDispatchAfterCommit;
 use Illuminate\Foundation\Events\Dispatchable;
 
 /**
- * A staff-verified visit was recorded (ADR-0019 §11). Dispatched after commit; Phase 10 awards
- * visit stamps from it, Phase 11 counts verified visits.
+ * A staff-verified visit was recorded (ADR-0019 §11). Dispatched after commit. Loyalty units are
+ * earned inside the visit's transaction (ADR-0020 §4), not from this event; Phase 11 counts visits.
  */
 final class CustomerVisitRecorded implements ShouldDispatchAfterCommit
 {
