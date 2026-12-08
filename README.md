@@ -4,7 +4,7 @@ Multi-tenant restaurant SaaS for **digital menus, permanent QR codes, promotiona
 built for restaurants in Tanzania (English/Swahili, TZS, Africa/Dar_es_Salaam). A mobile app may follow later;
 this repository is the web application.
 
-> Status: **Phase 08 — Promotional campaigns, coupons and redemption** (ready for review; Phases 01–07 merged).
+> Status: **Phase 08 — Promotional campaigns, coupons and redemption** merged (Phases 01–08 merged; Phase 09 not started).
 > See [docs/PROJECT_STATUS.md](docs/PROJECT_STATUS.md).
 > Restaurants register on a plan with a 14-day trial; owners run a workspace at `/app/{slug}` (staff, roles,
 > branches with opening hours and tables, restaurant profile, branding, **menus with categories, an item library,
