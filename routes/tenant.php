@@ -5,6 +5,8 @@ use App\Http\Controllers\Tenant\BranchHoursController;
 use App\Http\Controllers\Tenant\BrandingController;
 use App\Http\Controllers\Tenant\Campaign\CampaignController;
 use App\Http\Controllers\Tenant\Campaign\CouponController;
+use App\Http\Controllers\Tenant\Customer\CustomerController;
+use App\Http\Controllers\Tenant\Customer\VisitController;
 use App\Http\Controllers\Tenant\DashboardController;
 use App\Http\Controllers\Tenant\EmployeeController;
 use App\Http\Controllers\Tenant\MediaController;
@@ -70,6 +72,17 @@ Route::middleware('tenant.active')->group(function (): void {
     Route::post('/coupons/validate', [CouponController::class, 'validateCode'])->middleware(['tenant.permission:coupons.validate', 'throttle:coupon-check'])->name('coupons.validate');
     Route::post('/coupons/redeem', [CouponController::class, 'redeem'])->middleware(['tenant.permission:coupons.redeem', 'throttle:coupon-check'])->name('coupons.redeem');
     Route::post('/coupons/redemptions/{redemption}/reverse', [CouponController::class, 'reverse'])->middleware('tenant.permission:coupons.reverse')->name('coupons.reverse');
+
+    // Customers (SRS §09.2 customers.index, ADR-0019 §8, §10). Outside subscription.active on
+    // purpose: customers' data rights (download, erasure) are honoured while restricted.
+    Route::get('/customers', [CustomerController::class, 'index'])->middleware('tenant.permission:customers.view')->name('customers.index');
+    Route::get('/customers/{customer}', [CustomerController::class, 'show'])->middleware('tenant.permission:customers.view')->name('customers.show');
+    Route::patch('/customers/{customer}', [CustomerController::class, 'update'])->middleware('tenant.permission:customers.manage')->name('customers.update');
+    Route::post('/customers/{customer}/block', [CustomerController::class, 'block'])->middleware('tenant.permission:customers.manage')->name('customers.block');
+    Route::post('/customers/{customer}/unblock', [CustomerController::class, 'unblock'])->middleware('tenant.permission:customers.manage')->name('customers.unblock');
+    Route::post('/customers/{customer}/erase', [CustomerController::class, 'erase'])->middleware('tenant.permission:customers.manage')->name('customers.erase');
+    Route::get('/customers/{customer}/export', [CustomerController::class, 'export'])->middleware(['tenant.permission:customers.export', 'throttle:downloads'])->name('customers.export');
+    Route::post('/visits/{visit}/reverse', [VisitController::class, 'reverse'])->middleware('tenant.permission:customers.manage')->name('visits.reverse');
 });
 
 Route::middleware(['tenant.active', 'subscription.active'])->group(function (): void {
@@ -167,6 +180,9 @@ Route::middleware(['tenant.active', 'subscription.active'])->group(function (): 
     Route::get('/qr-codes/{qr}/download', [QrCodeController::class, 'download'])->middleware(['tenant.permission:qr_codes.download', 'throttle:downloads'])->name('qr-codes.download');
     Route::patch('/qr-codes/{qr}/status', [QrCodeController::class, 'status'])->middleware('tenant.permission:qr_codes.deactivate')->name('qr-codes.status');
     // Campaigns (SRS §09.2, ADR-0018). Managing needs all-branch scope (CampaignPolicy).
+    // Verified visits (ADR-0019 §11): staff record a purchase with the receipt.
+    Route::get('/visits', [VisitController::class, 'index'])->middleware('tenant.permission:visits.record')->name('visits.index');
+
     Route::middleware('feature:campaigns.enabled')->group(function (): void {
         Route::get('/campaigns', [CampaignController::class, 'index'])->middleware('tenant.permission:campaigns.view')->name('campaigns.index');
         Route::get('/campaigns/create', [CampaignController::class, 'create'])->middleware('tenant.permission:campaigns.create')->name('campaigns.create');

@@ -29,6 +29,26 @@
                         @error('offer_type')<div class="invalid-feedback d-block">{{ $message }}</div>@enderror
                     </fieldset>
 
+                    <fieldset class="mb-3">
+                        <legend class="form-label">{{ __('Who can claim it') }}</legend>
+                        <div class="form-selectgroup">
+                            @foreach ($audiences as $option)
+                                <label class="form-selectgroup-item">
+                                    <input type="radio" wire:model.live="audience" value="{{ $option->value }}" class="form-selectgroup-input" @disabled($locked || ($option->value === 'anyone' && ($personal || $per_customer_limit !== '')))>
+                                    <span class="form-selectgroup-label">{{ $option->label() }}</span>
+                                </label>
+                            @endforeach
+                        </div>
+                        @error('audience')<div class="invalid-feedback d-block">{{ $message }}</div>@enderror
+                        <div class="form-hint">
+                            @if ($personal)
+                                {{ __('Personal offers are only for verified customers, and only shown to those who allow personal offers.') }}
+                            @else
+                                {{ __('Verified customers confirmed their phone or email with a code. Anyone else sees the offer and is asked to sign in first.') }}
+                            @endif
+                        </div>
+                    </fieldset>
+
                     <div class="row g-2 mb-3">
                         <div class="col-md-6">
                             <label class="form-label required" for="c-title">{{ __('Title customers see') }}</label>
@@ -220,7 +240,18 @@
                         <label class="form-label required" for="c-quota">{{ __('Vouchers available') }}</label>
                         <input id="c-quota" wire:model.blur="max_claims" inputmode="numeric" class="form-control @error('max_claims') is-invalid @enderror">
                         @error('max_claims')<div class="invalid-feedback">{{ $message }}</div>@enderror
-                        <div class="form-hint">{{ __('The real limit: customers are anonymous until verification arrives, so “one per person” cannot be guaranteed.') }}</div>
+                        <div class="form-hint">{{ __('The total for everyone. For offers open to anyone this is the real limit: anonymous customers cannot be told apart.') }}</div>
+                    </div>
+                    <div class="mb-3">
+                        <label class="form-label" for="c-per-customer">{{ __('Vouchers per customer') }}</label>
+                        @if ($oncePerCustomer)
+                            <input id="c-per-customer" class="form-control" value="1" disabled>
+                            <div class="form-hint">{{ $offer_type === 'birthday' ? __('Birthday offers: one per customer per year.') : __('Welcome offers: one per customer.') }}</div>
+                        @else
+                            <input id="c-per-customer" wire:model.live.debounce.500ms="per_customer_limit" inputmode="numeric" class="form-control @error('per_customer_limit') is-invalid @enderror" placeholder="{{ __('No limit') }}" @disabled($locked)>
+                            @error('per_customer_limit')<div class="invalid-feedback">{{ $message }}</div>@enderror
+                            <div class="form-hint">{{ __('Counted per verified customer on every phone and browser. Setting it makes the offer for verified customers only.') }}</div>
+                        @endif
                     </div>
                     <div class="mb-3">
                         <label class="form-label" for="c-max-red">{{ __('Redemptions allowed') }}</label>

@@ -7,6 +7,11 @@
         <div class="d-flex align-items-start gap-2">
             <div class="me-auto">
                 <div class="fw-bold">{{ $offer->title }}</div>
+                @if ($offer->offer_type->isPersonal())
+                    <span class="badge bg-purple-lt mb-1"><i class="ti ti-star" aria-hidden="true"></i> {{ __('Just for you') }}</span>
+                @elseif ($offer->audience === \App\Enums\Campaign\CampaignAudience::Verified)
+                    <span class="badge bg-azure-lt mb-1"><i class="ti ti-user-check" aria-hidden="true"></i> {{ __('Verified customers') }}</span>
+                @endif
                 <div class="fw-semibold"><i class="ti ti-gift" aria-hidden="true"></i> {{ \App\Support\Campaign\OfferText::reward($offer) }}</div>
             </div>
             <i class="ti ti-chevron-right mt-1" aria-hidden="true"></i>

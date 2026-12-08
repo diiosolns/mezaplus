@@ -2,9 +2,13 @@
 @section('title', __('My vouchers'))
 @section('content')
 <h1>{{ __('My vouchers') }}</h1>
-<p class="small text-secondary">{{ __('Vouchers claimed on this phone or browser. Clearing your browser data removes this list.') }}</p>
+@if ($signedIn ?? null)
+    <p class="small text-secondary">{{ __('Vouchers claimed on this phone or browser and with your account.') }}</p>
+@else
+    <p class="small text-secondary">{{ __('Vouchers claimed on this phone or browser. Clearing your browser data removes this list.') }} <a href="{{ route('customer.account', ['restaurant' => $tenant->slug, 'return' => 'vouchers'] + $query) }}">{{ __('Sign in to keep them with your account.') }}</a></p>
+@endif
 @forelse ($held as $entry)
-    <a href="{{ route('customer.voucher', ['restaurant' => $tenant->slug, 'voucher' => $entry['coupon']->public_id, 't' => $entry['token']]) }}" class="card card-link mb-2 text-reset text-decoration-none" rel="nofollow">
+    <a href="{{ route('customer.voucher', ['restaurant' => $tenant->slug, 'voucher' => $entry['coupon']->public_id] + ($entry['token'] !== null ? ['t' => $entry['token']] : [])) }}" class="card card-link mb-2 text-reset text-decoration-none" rel="nofollow">
         <div class="card-body d-flex align-items-center gap-2">
             <div class="me-auto">
                 <div class="fw-bold">{{ $entry['coupon']->campaign->title }}</div>
