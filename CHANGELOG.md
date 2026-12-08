@@ -2,6 +2,48 @@
 
 All notable changes are recorded here. Versions follow the phase delivery plan (SRS §15).
 
+## Phase 10: Points, visit stamps and rewards — ready for review (not merged)
+
+### Added
+- Loyalty programmes (ADR-0020): one live programme per restaurant, **points** (TZS spend unit × rate, minimum spend)
+  or **visit stamps** (per visit, at most one stamp visit per customer, branch and day); welcome and birthday bonuses;
+  optional expiry in days; programme branches; lifecycle draft → active ↔ paused → archived; Livewire
+  `LoyaltyProgramBuilder` with a live preview. Needs the plan feature `loyalty.points.enabled` or
+  `loyalty.visits.enabled`.
+- Earning only from verified visits (Phase 09), in the same transaction as the visit: integer-cent rounding down,
+  one earning per visit (idempotency keys), receipts unique per branch; customers join automatically or with *Join*.
+  New **Award points** screen (Livewire `PointsAwardForm`, `loyalty.award`): find the customer by visit code or
+  8-digit membership number, record receipt and amount.
+- Ledger: immutable signed `loyalty_transactions`, summary balances, point lots with earliest-expiry-first allocation
+  (`loyalty_point_allocations`), database CHECKs against negative balances and double expiry, reconciliation
+  (`php artisan loyalty:reconcile`, daily job) that reports and audits but never repairs.
+- Rewards: free item, amount off or percentage (with cap); stock, per-customer limit, validity, image, hidden or
+  archived. Claims deduct at once and issue a 10-character voucher (HMAC + encrypted copy shown only to its owner);
+  **Redeem reward** screen (Livewire `RewardRedeemer`) checks then redeems once with the receipt; restricted plans
+  still redeem issued vouchers.
+- Staff actions with `loyalty.adjust`, a reason and an audit entry: balance adjustments (credit or debit, never below
+  zero, max 100,000 units), voiding an unused voucher, reversing a redemption within 7 days (units refunded to their
+  lots; an expired share gets a new 30-day lot). Reversing a visit (Phase 09) also reverses its earning, refused
+  when the units are already spent.
+- Portal: *Loyalty* page (`/r/{slug}/loyalty`) with rewards and claim buttons, *My loyalty* (membership number,
+  balance, history, vouchers), private reward voucher page; loyalty card on *My account*.
+- Loyalty QR codes (open the loyalty page) and members-only loyalty offers; loyalty earn, reward claim and reward
+  redeem engagement events (after commit); data export includes loyalty; erasure voids open vouchers and forfeits
+  units.
+- Jobs: `ExpireLoyaltyPointsJob` hourly, `ExpireRewardClaimsJob` every 5 minutes, `ReconcileLoyaltyJob` daily at 04:10.
+- 3 additive migrations (9 tables), `config/loyalty.php`, rate limiters `loyalty-member` and `loyalty-staff`, media
+  purpose `loyalty_reward`, navigation **Loyalty**, 223 Swahili strings, 29 loyalty tests (concurrency on real
+  MySQL/MariaDB).
+
+### Changed
+- `feature:` middleware accepts several codes (any one opens the route).
+- The portal account form helpers moved to the `Customer\Concerns\PortalForms` trait (used by account and loyalty).
+- `QrCodeType::Loyalty` and `OfferType::Loyalty` are enabled; `CampaignManagementTest` and `SecurityBoundaryTest`
+  assert the new sets.
+
+### Not included
+- Tiers, cashback, transfers between customers or restaurants; analytics and feedback (Phase 11).
+
 ## Phase 09: Customer identity, verification and verified visits — merged 2026-12-08 (`86dca48`)
 
 ### Added

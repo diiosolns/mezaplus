@@ -48,6 +48,11 @@ MAIL_MAILER=smtp           # with MAIL_HOST/PORT/USERNAME/PASSWORD/FROM_ADDRESS
 | `CUSTOMER_RETENTION_MONTHS` | `24` | Customers with no activity for this many months are erased by the daily job; `0` turns automatic erasure off |
 | `CUSTOMER_VERIFY_REQUESTS_PER_HOUR` | `10` | Code requests per IP address per hour |
 | `CUSTOMER_VERIFY_CONFIRMS_PER_HOUR` | `20` | Code confirmations per IP address per hour |
+| `LOYALTY_STAMPS_PER_BRANCH_PER_DAY` | `1` | Stamp programmes: earning visits per customer, branch and local day (ADR-0020 §5) |
+| `LOYALTY_REFUND_LOT_DAYS` | `30` | Refunded units whose original lot already expired get a new lot valid this many days (§11) |
+| `LOYALTY_REDEMPTION_REVERSAL_DAYS` | `7` | Days within which a reward redemption can be reversed (§12) |
+| `LOYALTY_MAX_ADJUSTMENT` | `100000` | Largest single staff adjustment, in units (§14) |
+| `LOYALTY_EXPIRY_BATCH` | `500` | Point lots handled per hourly expiry run (the rest continue next hour) |
 
 After changing `.env` on a server with cached config, run `php artisan config:cache` (or `config:clear`).
 

@@ -4,8 +4,8 @@ Multi-tenant restaurant SaaS for **digital menus, permanent QR codes, promotiona
 built for restaurants in Tanzania (English/Swahili, TZS, Africa/Dar_es_Salaam). A mobile app may follow later;
 this repository is the web application.
 
-> Status: **Phase 09 — Customer identity, verification and verified visits** merged (Phases 01–09 merged; Phase 10 not
-> started).
+> Status: **Phase 10 — Points, visit stamps and rewards** ready for review on `phase/10-loyalty` (Phases 01–09
+> merged; Phase 10 not merged).
 > See [docs/PROJECT_STATUS.md](docs/PROJECT_STATUS.md).
 > Restaurants register on a plan with a 14-day trial; owners run a workspace at `/app/{slug}` (staff, roles,
 > branches with opening hours and tables, restaurant profile, branding, **menus with categories, an item library,
@@ -13,14 +13,17 @@ this repository is the web application.
 > lifecycle with a staff-only preview**, **permanent QR codes for the restaurant, branches, tables and offers with
 > PNG/SVG/PDF exports**, **promotional campaigns (percentage, amount off, free item, buy one get one; happy hours and
 > minimum spend; welcome, returning-customer, birthday and members-only offers) with vouchers that cashiers check and
-> redeem against the receipt**, **customers and verified visits recorded with the receipt**, subscription and invoices).
+> redeem against the receipt**, **customers and verified visits recorded with the receipt**, **a loyalty programme with points or visit stamps,
+> rewards, reward vouchers redeemed at the counter, staff adjustments and an immutable ledger**, subscription and
+> invoices).
 > Customers scan a code and browse the published menu at `/r/{slug}` on their phone, in English or Swahili, without an
 > account, and claim offer vouchers; scans are counted without storing IP addresses. Customers who want offers for
 > members or personal offers sign in with a one-time code sent by email (SMS once a provider is approved), manage
-> their consent, and can download or delete their data. The platform manages
+> their consent, and can download or delete their data. Members see their points or stamps and claim rewards on the
+> *Loyalty* page. The platform manages
 > plans, subscriptions, invoices and manually confirmed payments; plan limits are enforced. There is **no payment
-> gateway** and **no ordering**. Loyalty points and stamps, analytics and the pilot arrive in Phases 10–12 and are
-> **not implemented yet**.
+> gateway** and **no ordering**. Analytics, feedback and the pilot arrive in Phases 11–12 and are **not implemented
+> yet**.
 
 ## Stack
 

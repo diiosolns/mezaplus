@@ -159,6 +159,26 @@ ignored, but issued vouchers can no longer be redeemed).
 To roll back without real data, run `php artisan migrate:rollback --step=3`. With real data, restore the
 pre-deployment backup instead.
 
+### Upgrading a Phase 09 installation to Phase 10
+1. Back up the database and `APP_KEY` (reward voucher codes are stored as keyed hashes and encrypted copies).
+2. Deploy the code (no new Composer or npm packages), then `php artisan migrate --force`: 3 additive migrations create
+   `loyalty_programs`, `loyalty_program_branches`, `loyalty_rewards`, `loyalty_accounts`, `loyalty_transactions`,
+   `loyalty_point_lots`, `loyalty_point_allocations`, `loyalty_reward_claims` and `loyalty_reward_redemptions`. No
+   existing table is changed. MySQL 8.0.16+ or MariaDB 10.4+ is needed for the CHECK constraints and the generated
+   `live_marker` column (the supported hosts already meet this).
+3. No seeder run is needed: the `loyalty.*` permission codes and the `loyalty.points.enabled` /
+   `loyalty.visits.enabled` plan features exist since Phases 03–04. Check on **Plans** which plans include them.
+4. Optional `.env` values: `LOYALTY_STAMPS_PER_BRANCH_PER_DAY`, `LOYALTY_REFUND_LOT_DAYS`,
+   `LOYALTY_REDEMPTION_REVERSAL_DAYS`, `LOYALTY_MAX_ADJUSTMENT`, `LOYALTY_EXPIRY_BATCH` (see configuration.md).
+5. `php artisan optimize`. The scheduler now also runs `ExpireLoyaltyPointsJob` hourly, `ExpireRewardClaimsJob` every
+   5 minutes and `ReconcileLoyaltyJob` daily at 04:10 (all queued).
+6. Check: create a programme on **Loyalty**, add a reward and activate it; record a visit for a test customer on
+   **Visits** or **Award points**; claim the reward on the phone (*Loyalty* page), redeem the voucher on
+   **Redeem reward**, then run `php artisan loyalty:reconcile` (exit code 0 means every balance matches its ledger).
+
+To roll back without real data, run `php artisan migrate:rollback --step=3`. With real loyalty data, restore the
+pre-deployment backup instead: the ledger is the record of customers' balances.
+
 ## Cron (cPanel → Cron Jobs, every minute)
 ```
 * * * * * cd /home/USER/mezaplus && php artisan schedule:run >> /dev/null 2>&1
@@ -166,7 +186,8 @@ pre-deployment backup instead.
 The scheduler runs the billing jobs (`routes/console.php`): `ProcessSubscriptionsJob` hourly and
 `SendSubscriptionRemindersJob` daily at 08:00, since Phase 07 `CleanupExpiredVisitorSessionsJob` daily at 03:10, and
 since Phase 08 `ProcessCampaignSchedulesJob` every minute and `ExpireCouponsJob` every 5 minutes, and since Phase 09
-`CleanupExpiredVerificationCodesJob` hourly and `EraseInactiveCustomersJob` daily at 03:40.
+`CleanupExpiredVerificationCodesJob` hourly and `EraseInactiveCustomersJob` daily at 03:40, and since Phase 10
+`ExpireLoyaltyPointsJob` hourly, `ExpireRewardClaimsJob` every 5 minutes and `ReconcileLoyaltyJob` daily at 04:10.
 All are queued jobs, so the queue must also be processed. Without
 persistent workers, add a second cron entry:
 ```
@@ -177,6 +198,10 @@ Queued work so far: the contact-inquiry email, the new-restaurant notification t
 invitation / "added to restaurant" emails (invitation payloads are encrypted in the `jobs` table), the billing jobs and
 subscription reminder/restriction emails. Customer sign-in codes (Phase 09) are **not** queued: they are sent during
 the request, so a slow SMTP server slows the sign-in page.
+Loyalty earning, claims and redemptions happen in the request; only expiry, voucher expiry and reconciliation are
+jobs. If the queue stops, due points stay unusable (every spend checks expiry first) but are not yet recorded as
+expired. `php artisan loyalty:reconcile` can be run by hand at any time; it only reports (exit code 1 on a mismatch,
+also logged and audited as `loyalty.reconcile_mismatch`) and never changes balances.
 
 ## Rollback
 Code: redeploy the previous release. Schema: Phase 01–09 migrations can be rolled back with
