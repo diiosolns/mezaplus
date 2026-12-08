@@ -2,6 +2,7 @@
 
 namespace App\Http\Controllers\Customer;
 
+use App\Enums\Qr\QrCodeType;
 use App\Http\Controllers\Controller;
 use App\Models\Tenancy\Branch;
 use App\Models\Tenancy\Tenant;
@@ -36,6 +37,12 @@ class QrScanController extends Controller
 
         if (! $portal->visible($tenant)) {
             return $this->unavailable($request, 503, $tenant);
+        }
+
+        // Loyalty codes (ADR-0020 §17): the restaurant's loyalty page.
+        if ($code->type === QrCodeType::Loyalty) {
+            return redirect()->to(route('customer.loyalty', ['restaurant' => $tenant->slug]), 302)
+                ->withHeaders(['X-Robots-Tag' => 'noindex, nofollow', 'Cache-Control' => 'no-store']);
         }
 
         // Offer codes (ADR-0018 §16): the offer while it runs, otherwise the menu.

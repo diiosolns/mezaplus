@@ -24,6 +24,19 @@
     </div>
 </div>
 
+@if ($loyalty)
+    <a href="{{ route('customer.loyalty', ['restaurant' => $tenant->slug] + $query) }}" class="card card-link mb-3 text-reset text-decoration-none" rel="nofollow">
+        <div class="card-body d-flex align-items-center gap-2">
+            <i class="ti ti-award fs-2" aria-hidden="true"></i>
+            <div class="me-auto">
+                <div class="fw-bold">{{ $loyalty['name'] }}</div>
+                <div class="small text-secondary">{{ $loyalty['balance'] !== null ? __('Your balance: :units', ['units' => $loyalty['balance']]) : __('Join our loyalty programme') }}</div>
+            </div>
+            <i class="ti ti-chevron-right" aria-hidden="true"></i>
+        </div>
+    </a>
+@endif
+
 @if ($vouchers->isNotEmpty())
     <h2 class="h3">{{ __('My vouchers') }}</h2>
     @foreach ($vouchers as $voucher)

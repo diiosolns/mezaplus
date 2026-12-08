@@ -91,6 +91,17 @@
     </div>
 
     <div class="col-lg-4">
+        @foreach ($loyaltyAccounts as $loyaltyAccount)
+            <a href="{{ route('tenant.loyalty.accounts.show', [$tenant, $loyaltyAccount]) }}" class="card card-link mb-3 text-reset text-decoration-none">
+                <div class="card-body d-flex align-items-center gap-2">
+                    <i class="ti ti-award fs-2" aria-hidden="true"></i>
+                    <div class="me-auto">
+                        <div class="fw-bold">{{ $loyaltyAccount->program->name }}</div>
+                        <div class="small text-secondary">{{ __('Member :number · balance :units', ['number' => $loyaltyAccount->displayNumber(), 'units' => $loyaltyAccount->program->unit()->format($loyaltyAccount->balance($loyaltyAccount->program->unit()))]) }}</div>
+                    </div>
+                </div>
+            </a>
+        @endforeach
         @if ($canManage && ! $erased)
             <div class="card mb-3">
                 <div class="card-header"><h2 class="card-title">{{ __('Edit') }}</h2></div>

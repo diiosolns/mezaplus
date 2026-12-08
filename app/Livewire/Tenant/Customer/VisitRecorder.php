@@ -5,10 +5,12 @@ namespace App\Livewire\Tenant\Customer;
 use App\Exceptions\Customer\CustomerRejected;
 use App\Livewire\Concerns\TenantAware;
 use App\Models\Customer\Customer;
+use App\Models\Customer\CustomerVisit;
 use App\Models\Tenancy\Branch;
 use App\Services\Access\TenantAccessService;
 use App\Services\Customer\CustomerService;
 use App\Services\Customer\CustomerVisitService;
+use App\Services\Loyalty\LoyaltyEarningService;
 use App\Support\Money;
 use Illuminate\Database\Eloquent\Collection;
 use Illuminate\Support\Facades\RateLimiter;
@@ -121,6 +123,7 @@ class VisitRecorder extends Component
             'amount' => Money::format((string) $result->visit->purchase_amount),
             'replayed' => $result->replayed,
             'visits' => $visits->countVisits($customer),
+            'loyalty' => $this->earned($result->visit),
         ];
         $this->found = null;
         $this->customerPublicId = null;
@@ -144,6 +147,14 @@ class VisitRecorder extends Component
             'branches' => $this->branches(),
             'canSearch' => $this->canSearch(),
         ]);
+    }
+
+    /** "Earned 250 points" when the visit earned loyalty (ADR-0020 §4). */
+    private function earned(CustomerVisit $visit): ?string
+    {
+        $earning = app(LoyaltyEarningService::class)->earnedForVisit($visit);
+
+        return $earning->total() > 0 ? __('Earned :units.', ['units' => $earning->unit->format($earning->total())]) : null;
     }
 
     private function canSearch(): bool

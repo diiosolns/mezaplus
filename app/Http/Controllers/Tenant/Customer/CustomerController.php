@@ -9,6 +9,7 @@ use App\Models\Campaign\Coupon;
 use App\Models\Customer\Customer;
 use App\Models\Customer\CustomerConsent;
 use App\Models\Customer\CustomerVisit;
+use App\Models\Loyalty\LoyaltyAccount;
 use App\Models\Tenancy\Tenant;
 use App\Services\Access\TenantAccessService;
 use App\Services\Customer\CustomerPrivacyService;
@@ -62,6 +63,8 @@ class CustomerController extends Controller
             'vouchers' => Coupon::query()->where('customer_id', $customer->id)->with('campaign')->latest('claimed_at')->limit(20)->get(),
             'months' => collect(range(1, 12))->mapWithKeys(fn (int $m): array => [$m => now()->setDate(2024, $m, 1)->translatedFormat('F')])->all(),
             'reversalDays' => (int) config('customers.visits.reversal_days', 7),
+            'loyaltyAccounts' => app(TenantAccessService::class)->can($request->user(), 'loyalty.view')
+                ? LoyaltyAccount::query()->with('program')->where('customer_id', $customer->id)->latest('id')->get() : collect(),
         ]);
     }
 

@@ -9,6 +9,8 @@ use App\Http\Controllers\Tenant\Customer\CustomerController;
 use App\Http\Controllers\Tenant\Customer\VisitController;
 use App\Http\Controllers\Tenant\DashboardController;
 use App\Http\Controllers\Tenant\EmployeeController;
+use App\Http\Controllers\Tenant\Loyalty\LoyaltyController;
+use App\Http\Controllers\Tenant\Loyalty\LoyaltyCounterController;
 use App\Http\Controllers\Tenant\MediaController;
 use App\Http\Controllers\Tenant\Menu\DietaryTagController;
 use App\Http\Controllers\Tenant\Menu\MenuAvailabilityController;
@@ -83,6 +85,13 @@ Route::middleware('tenant.active')->group(function (): void {
     Route::post('/customers/{customer}/erase', [CustomerController::class, 'erase'])->middleware('tenant.permission:customers.manage')->name('customers.erase');
     Route::get('/customers/{customer}/export', [CustomerController::class, 'export'])->middleware(['tenant.permission:customers.export', 'throttle:downloads'])->name('customers.export');
     Route::post('/visits/{visit}/reverse', [VisitController::class, 'reverse'])->middleware('tenant.permission:customers.manage')->name('visits.reverse');
+
+    // Loyalty rewards at the counter (SRS §09.2 POST /loyalty/redeem, ADR-0020 §2, §10, §12).
+    // Outside subscription.active and the plan feature on purpose: reward vouchers already issued
+    // are honoured while restricted (LoyaltyRewardService::redeemable decides).
+    Route::get('/loyalty/redeem', [LoyaltyCounterController::class, 'redeemPage'])->middleware('tenant.permission:loyalty.redeem')->name('loyalty.redeem.page');
+    Route::post('/loyalty/redeem', [LoyaltyCounterController::class, 'redeem'])->middleware(['tenant.permission:loyalty.redeem', 'throttle:loyalty-staff'])->name('loyalty.redeem');
+    Route::post('/loyalty/redemptions/{redemption}/reverse', [LoyaltyCounterController::class, 'reverse'])->middleware('tenant.permission:loyalty.adjust')->name('loyalty.redemptions.reverse');
 });
 
 Route::middleware(['tenant.active', 'subscription.active'])->group(function (): void {
@@ -182,6 +191,31 @@ Route::middleware(['tenant.active', 'subscription.active'])->group(function (): 
     // Campaigns (SRS §09.2, ADR-0018). Managing needs all-branch scope (CampaignPolicy).
     // Verified visits (ADR-0019 §11): staff record a purchase with the receipt.
     Route::get('/visits', [VisitController::class, 'index'])->middleware('tenant.permission:visits.record')->name('visits.index');
+
+    // Loyalty (SRS §09.2 loyalty.*, ADR-0020). Configuration needs loyalty.configure with
+    // all-branch scope (LoyaltyProgramPolicy); awarding and adjusting are checked per branch in
+    // the services. One live programme per restaurant.
+    Route::middleware('feature:loyalty.points.enabled,loyalty.visits.enabled')->group(function (): void {
+        Route::get('/loyalty', [LoyaltyController::class, 'index'])->middleware('tenant.permission:loyalty.view')->name('loyalty.index');
+        Route::get('/loyalty/programs/create', [LoyaltyController::class, 'create'])->middleware('tenant.permission:loyalty.configure')->name('loyalty.programs.create');
+        Route::get('/loyalty/programs/{program}/edit', [LoyaltyController::class, 'edit'])->middleware('tenant.permission:loyalty.configure')->name('loyalty.programs.edit');
+        Route::post('/loyalty/programs/{program}/activate', [LoyaltyController::class, 'activate'])->middleware('tenant.permission:loyalty.configure')->name('loyalty.programs.activate');
+        Route::post('/loyalty/programs/{program}/pause', [LoyaltyController::class, 'pause'])->middleware('tenant.permission:loyalty.configure')->name('loyalty.programs.pause');
+        Route::post('/loyalty/programs/{program}/resume', [LoyaltyController::class, 'resume'])->middleware('tenant.permission:loyalty.configure')->name('loyalty.programs.resume');
+        Route::post('/loyalty/programs/{program}/archive', [LoyaltyController::class, 'archive'])->middleware('tenant.permission:loyalty.configure')->name('loyalty.programs.archive');
+        Route::get('/loyalty/programs/{program}/rewards/create', [LoyaltyController::class, 'createReward'])->middleware('tenant.permission:loyalty.configure')->name('loyalty.rewards.create');
+        Route::post('/loyalty/programs/{program}/rewards', [LoyaltyController::class, 'storeReward'])->middleware('tenant.permission:loyalty.configure')->name('loyalty.rewards.store');
+        Route::get('/loyalty/rewards/{reward}/edit', [LoyaltyController::class, 'editReward'])->middleware('tenant.permission:loyalty.configure')->name('loyalty.rewards.edit');
+        Route::put('/loyalty/rewards/{reward}', [LoyaltyController::class, 'updateReward'])->middleware('tenant.permission:loyalty.configure')->name('loyalty.rewards.update');
+        Route::post('/loyalty/rewards/{reward}/status', [LoyaltyController::class, 'rewardStatus'])->middleware('tenant.permission:loyalty.configure')->name('loyalty.rewards.status');
+        Route::post('/loyalty/rewards/{reward}/image', [LoyaltyController::class, 'storeRewardImage'])->middleware(['tenant.permission:loyalty.configure', 'throttle:uploads'])->name('loyalty.rewards.image.store');
+        Route::delete('/loyalty/rewards/{reward}/image', [LoyaltyController::class, 'destroyRewardImage'])->middleware('tenant.permission:loyalty.configure')->name('loyalty.rewards.image.destroy');
+        Route::get('/loyalty/accounts/{account}', [LoyaltyController::class, 'account'])->middleware('tenant.permission:loyalty.view')->name('loyalty.accounts.show');
+        Route::post('/loyalty/accounts/{account}/adjust', [LoyaltyController::class, 'adjust'])->middleware(['tenant.permission:loyalty.adjust', 'throttle:loyalty-staff'])->name('loyalty.adjust');
+        Route::post('/loyalty/claims/{claim}/void', [LoyaltyController::class, 'voidClaim'])->middleware('tenant.permission:loyalty.adjust')->name('loyalty.claims.void');
+        Route::get('/loyalty/award', [LoyaltyCounterController::class, 'awardPage'])->middleware('tenant.permission:loyalty.award')->name('loyalty.award.page');
+        Route::post('/loyalty/award', [LoyaltyCounterController::class, 'award'])->middleware(['tenant.permission:loyalty.award', 'throttle:loyalty-staff'])->name('loyalty.award');
+    });
 
     Route::middleware('feature:campaigns.enabled')->group(function (): void {
         Route::get('/campaigns', [CampaignController::class, 'index'])->middleware('tenant.permission:campaigns.view')->name('campaigns.index');

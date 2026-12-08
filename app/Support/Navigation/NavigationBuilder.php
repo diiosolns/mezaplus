@@ -37,7 +37,9 @@ final class NavigationBuilder
                 continue;
             }
 
-            if (isset($item['feature']) && ($tenant === null || ! app(FeatureAccessService::class)->enabled($tenant, $item['feature']))) {
+            // A list of features means any of them (loyalty points or visit stamps).
+            if (isset($item['feature']) && ($tenant === null || array_filter((array) $item['feature'],
+                fn (string $feature): bool => app(FeatureAccessService::class)->enabled($tenant, $feature)) === [])) {
                 continue;
             }
 
