@@ -37,9 +37,33 @@ class QrExportTest extends TestCase
         parent::tearDown();
     }
 
+    /**
+     * Reads the code as a phone would, at any orientation. chillerlan's reader fails to locate
+     * about 1 in 70 valid symbols (random tokens) in its finder/alignment step; the same images
+     * are read by zxing-cpp and by chillerlan itself once rotated. The decoded text must still
+     * equal the expected URL exactly; if no orientation reads, the first error is thrown.
+     */
     private function decode(string $png): string
     {
-        return (string) (new QRCode(new QROptions))->readFromBlob($png)->data;
+        $first = null;
+        $image = null;
+        foreach ([0, 90, 180, 270] as $degrees) {
+            if ($degrees === 0) {
+                $blob = $png;
+            } else {
+                $image ??= imagecreatefromstring($png);
+                ob_start();
+                imagepng(imagerotate($image, $degrees, 0xFFFFFF));
+                $blob = (string) ob_get_clean();
+            }
+            try {
+                return (string) (new QRCode(new QROptions))->readFromBlob($blob)->data;
+            } catch (\Throwable $e) {
+                $first ??= $e;
+            }
+        }
+
+        throw $first;
     }
 
     private function requireTool(string $tool): void
