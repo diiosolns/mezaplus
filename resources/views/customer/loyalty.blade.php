@@ -75,7 +75,7 @@
                 @elseif ($account)
                     @if ($balance >= $reward->required_units)
                         <form method="POST" action="{{ route('customer.loyalty.claim.store', ['restaurant' => $tenant->slug, 'reward' => $reward->public_id] + $query) }}" class="mt-2"
-                              onsubmit="return confirm(@js(__('Use :units for this reward? You get a code valid for :days days.', ['units' => $unit->format($reward->required_units), 'days' => $reward->validity_days])))">
+                              data-confirm="{{ __('Use :units for this reward? You get a code valid for :days days.', ['units' => $unit->format($reward->required_units), 'days' => $reward->validity_days]) }}">
                             <input type="hidden" name="form_token" value="{{ $tokens['claim'] }}">
                             <input type="hidden" name="idempotency_key" value="{{ $claimKey }}">
                             <button type="submit" class="btn btn-brand btn-sm">{{ __('Get this reward') }}</button>

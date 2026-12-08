@@ -5,7 +5,7 @@
     <div class="card-header">
         <form method="GET" class="d-flex flex-wrap gap-2 w-100">
             <label class="visually-hidden" for="status">{{ __('Status') }}</label>
-            <select id="status" name="status" class="form-select w-auto" onchange="this.form.submit()">
+            <select id="status" name="status" class="form-select w-auto" data-autosubmit>
                 <option value="">{{ __('All except archived') }}</option>
                 @foreach (\App\Enums\Campaign\CampaignStatus::cases() as $option)
                     <option value="{{ $option->value }}" @selected($status === $option)>{{ $option->label() }}</option>

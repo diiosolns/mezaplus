@@ -30,7 +30,7 @@
                             <input type="hidden" name="status" value="inactive">
                             <label class="form-label" for="reason">{{ __('Reason (optional)') }}</label>
                             <input id="reason" name="reason" class="form-control mb-2" maxlength="255">
-                            <button type="submit" class="btn btn-outline-danger w-100" onclick="return confirm(@js(__('Deactivate this employee? Their access is revoked immediately.')))">{{ __('Deactivate employee') }}</button>
+                            <button type="submit" class="btn btn-outline-danger w-100" data-confirm="{{ __('Deactivate this employee? Their access is revoked immediately.') }}">{{ __('Deactivate employee') }}</button>
                         @else
                             <input type="hidden" name="status" value="active">
                             <button type="submit" class="btn btn-outline-success w-100">{{ __('Reactivate employee') }}</button>

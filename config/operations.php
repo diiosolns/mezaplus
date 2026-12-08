@@ -13,6 +13,8 @@ use App\Jobs\Feedback\ApplyFeedbackRetentionJob;
 use App\Jobs\Loyalty\ExpireLoyaltyPointsJob;
 use App\Jobs\Loyalty\ExpireRewardClaimsJob;
 use App\Jobs\Loyalty\ReconcileLoyaltyJob;
+use App\Jobs\Operations\DatabaseBackupJob;
+use App\Jobs\Operations\VerifyBackupJob;
 use App\Jobs\Qr\CleanupExpiredVisitorSessionsJob;
 
 /*
@@ -37,7 +39,14 @@ return [
         'analytics:daily' => ['every' => 1440, 'job' => GenerateDailyAnalyticsJob::class],
         'analytics:cleanup-exports' => ['every' => 60, 'job' => CleanupReportExportsJob::class],
         'feedback:retention' => ['every' => 1440, 'job' => ApplyFeedbackRetentionJob::class],
-    ],
+        'backups:daily' => ['every' => 1440, 'job' => DatabaseBackupJob::class],
+    ] + (env('BACKUP_VERIFY_DATABASE') ? [
+        'backups:verify' => ['every' => 10080, 'job' => VerifyBackupJob::class],
+    ] : []),
+
+    // Run the queue worker from the scheduler (ADR-0022 §5) instead of a second cron line.
+    // Leave on for cPanel; turn off where a supervised `queue:work` runs permanently.
+    'scheduled_queue_worker' => (bool) env('QUEUE_WORKER_FROM_SCHEDULER', true),
 
     // Queue backlog warning on the health screen (jobs waiting longer than this).
     'queue_backlog_warning_minutes' => 15,

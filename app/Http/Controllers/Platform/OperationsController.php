@@ -6,6 +6,8 @@ use App\Exceptions\Platform\PlatformOperationRejected;
 use App\Http\Controllers\Controller;
 use App\Models\Tenancy\Tenant;
 use App\Services\Audit\AuditLogQuery;
+use App\Services\Operations\BackupService;
+use App\Services\Operations\LogSummaryService;
 use App\Services\Platform\JobHealthService;
 use App\Services\Platform\PlatformMetricsService;
 use App\Services\Platform\ScheduledTaskMonitor;
@@ -54,11 +56,13 @@ class OperationsController extends Controller
         ]);
     }
 
-    public function health(ScheduledTaskMonitor $tasks, JobHealthService $jobs): View
+    public function health(ScheduledTaskMonitor $tasks, JobHealthService $jobs, BackupService $backups, LogSummaryService $logs): View
     {
         Gate::authorize('platform.health.view');
 
         return view('platform.health', [
+            'backup' => $backups->status(),
+            'logErrors' => $logs->lastDay(),
             'tasks' => $tasks->status(),
             'backlog' => $jobs->backlog(),
             'failed' => $jobs->failed(),

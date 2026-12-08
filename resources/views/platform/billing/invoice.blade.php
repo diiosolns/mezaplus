@@ -24,7 +24,7 @@
                         <label class="form-label required" for="reason">{{ __('Cancel this invoice') }}</label>
                         <input id="reason" name="reason" class="form-control @error('reason') is-invalid @enderror" maxlength="255" required placeholder="{{ __('Reason') }}">
                         @error('reason')<div class="invalid-feedback">{{ $message }}</div>@enderror
-                        <button class="btn btn-outline-danger mt-2" onclick="return confirm(@js(__('Cancel this invoice? Pending payment notices on it are rejected.')))">{{ __('Cancel invoice') }}</button>
+                        <button class="btn btn-outline-danger mt-2" data-confirm="{{ __('Cancel this invoice? Pending payment notices on it are rejected.') }}">{{ __('Cancel invoice') }}</button>
                     </div>
                 </form>
             @endif

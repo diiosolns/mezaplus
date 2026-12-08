@@ -74,7 +74,7 @@
                                 @if ($exception->note) · {{ $exception->note }}@endif
                             </div>
                         </div>
-                        <form method="POST" action="{{ route('tenant.branches.hours.exceptions.destroy', ['tenant' => $tenant, 'branch' => $branch, 'hourException' => $exception]) }}" onsubmit="return confirm(@js(__('Remove these special hours?')))">
+                        <form method="POST" action="{{ route('tenant.branches.hours.exceptions.destroy', ['tenant' => $tenant, 'branch' => $branch, 'hourException' => $exception]) }}" data-confirm="{{ __('Remove these special hours?') }}">
                             @csrf @method('DELETE')
                             <button type="submit" class="btn btn-sm btn-ghost-danger" aria-label="{{ __('Remove') }}"><i class="ti ti-trash" aria-hidden="true"></i></button>
                         </form>

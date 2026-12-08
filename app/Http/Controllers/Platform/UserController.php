@@ -10,6 +10,7 @@ use App\Models\Access\Role;
 use App\Models\Audit\ActivityLog;
 use App\Models\User;
 use App\Services\Access\PlatformAccessService;
+use App\Services\Access\TwoFactorService;
 use App\Services\Platform\PlatformUserService;
 use App\Support\Access\PermissionCatalog;
 use Illuminate\Http\RedirectResponse;
@@ -27,7 +28,18 @@ class UserController extends Controller
     public function __construct(
         private readonly PlatformUserService $users,
         private readonly PlatformAccessService $platform,
+        private readonly TwoFactorService $twoFactor,
     ) {}
+
+    /** Support reset of two-step sign-in (ADR-0022 §1): audited, with a reason. */
+    public function resetTwoFactor(Request $request, User $user): RedirectResponse
+    {
+        abort_unless($this->twoFactor->canReset($request->user(), $user), 403);
+        $validated = $request->validate(['two_factor_reason' => ['required', 'string', 'max:255']]);
+        $this->twoFactor->reset($user, $request->user(), $validated['two_factor_reason']);
+
+        return back()->with('status', __('Two-step sign-in was reset. The user sets it up again at their next sign-in.'));
+    }
 
     public function index(): View
     {
@@ -47,6 +59,8 @@ class UserController extends Controller
             'allPlatformRoles' => Role::query()->platform()->orderBy('id')->get(),
             'canChangeStatus' => Gate::allows('changeStatus', $user),
             'canManageRoles' => Gate::allows('manageRoles', $user),
+            'twoFactorEnabled' => $this->twoFactor->enabled($user),
+            'canResetTwoFactor' => $this->twoFactor->canReset(request()->user(), $user),
             'activity' => ActivityLog::query()
                 ->where('subject_type', 'users')->where('subject_id', $user->id)
                 ->latest('occurred_at')->latest('id')->limit(15)->get(),

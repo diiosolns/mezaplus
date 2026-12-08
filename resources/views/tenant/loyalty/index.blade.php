@@ -55,7 +55,7 @@
                         @elseif ($program->status === \App\Enums\Loyalty\ProgramStatus::Paused)
                             <form method="POST" action="{{ route('tenant.loyalty.programs.resume', [$tenant, $program]) }}">@csrf<button class="btn btn-sm btn-success">{{ __('Resume') }}</button></form>
                         @endif
-                        <form method="POST" action="{{ route('tenant.loyalty.programs.archive', [$tenant, $program]) }}" onsubmit="return confirm(@js(__('Archive this programme? Nobody can earn or claim any more; balances stay on record and issued rewards can still be used until they expire.')))">
+                        <form method="POST" action="{{ route('tenant.loyalty.programs.archive', [$tenant, $program]) }}" data-confirm="{{ __('Archive this programme? Nobody can earn or claim any more; balances stay on record and issued rewards can still be used until they expire.') }}">
                             @csrf<button class="btn btn-sm btn-outline-danger">{{ __('Archive') }}</button>
                         </form>
                     </div>

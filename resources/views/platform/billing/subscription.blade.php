@@ -43,7 +43,7 @@
                             <select id="plan" name="plan" class="form-select">
                                 @foreach ($plans as $p)<option value="{{ $p->code }}" @selected($p->id === $subscription->plan_id)>{{ $p->name }}</option>@endforeach
                             </select>
-                            <button class="btn btn-outline-primary" onclick="return confirm(@js(__('Change the plan immediately without an invoice?')))">{{ __('Change') }}</button>
+                            <button class="btn btn-outline-primary" data-confirm="{{ __('Change the plan immediately without an invoice?') }}">{{ __('Change') }}</button>
                         </div>
                         @error('plan')<div class="text-danger small">{{ $message }}</div>@enderror
                     </form>

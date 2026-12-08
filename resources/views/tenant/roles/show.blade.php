@@ -15,7 +15,7 @@
         @endif
         @if ($canEdit)
             <a href="{{ route('tenant.roles.edit', ['tenant' => $tenant, 'role' => $role]) }}" class="btn btn-primary">{{ __('Edit') }}</a>
-            <form method="POST" action="{{ route('tenant.roles.destroy', ['tenant' => $tenant, 'role' => $role]) }}" onsubmit="return confirm(@js(__('Delete this role?')))">
+            <form method="POST" action="{{ route('tenant.roles.destroy', ['tenant' => $tenant, 'role' => $role]) }}" data-confirm="{{ __('Delete this role?') }}">
                 @csrf @method('DELETE')
                 <button type="submit" class="btn btn-outline-danger">{{ __('Delete') }}</button>
             </form>

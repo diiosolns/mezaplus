@@ -7,6 +7,7 @@ use App\Http\Middleware\EnsurePlatformUser;
 use App\Http\Middleware\EnsureSubscriptionActive;
 use App\Http\Middleware\EnsureTenantActive;
 use App\Http\Middleware\EnsureTenantMembership;
+use App\Http\Middleware\EnsureTwoFactorEnrolled;
 use App\Http\Middleware\EnsureUserIsActive;
 use App\Http\Middleware\ResolveCustomerSession;
 use App\Http\Middleware\ResolveTenant;
@@ -27,7 +28,7 @@ return Application::configure(basePath: dirname(__DIR__))
         commands: __DIR__.'/../routes/console.php',
         health: '/up',
         then: function (): void {
-            Route::middleware(['web', 'auth', 'active', 'verified', 'platform'])
+            Route::middleware(['web', 'auth', 'active', 'verified', 'platform', 'two-factor'])
                 ->prefix('platform')
                 ->name('platform.')
                 ->group(base_path('routes/platform.php'));
@@ -53,6 +54,7 @@ return Application::configure(basePath: dirname(__DIR__))
         $middleware->alias([
             'active' => EnsureUserIsActive::class,
             'platform' => EnsurePlatformUser::class,
+            'two-factor' => EnsureTwoFactorEnrolled::class,
             'tenant.resolve' => ResolveTenant::class,
             'tenant.membership' => EnsureTenantMembership::class,
             'tenant.active' => EnsureTenantActive::class,

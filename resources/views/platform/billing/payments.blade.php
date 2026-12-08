@@ -4,7 +4,7 @@
 @section('content')
 @include('platform.billing._tabs')
 <form method="GET" class="row g-2 mb-3">
-    <div class="col-md-4"><select name="status" class="form-select" aria-label="{{ __('Status') }}" onchange="this.form.submit()">
+    <div class="col-md-4"><select name="status" class="form-select" aria-label="{{ __('Status') }}" data-autosubmit>
         @foreach ($statuses as $s)<option value="{{ $s->value }}" @selected($status === $s->value)>{{ $s->label() }}</option>@endforeach</select></div>
 </form>
 <div class="card">
@@ -23,7 +23,7 @@
                         @if ($canManage && $status === PaymentStatus::Pending->value)
                             <td>
                                 <form method="POST" action="{{ route('platform.payments.confirm', ['billingPayment' => $payment->public_id]) }}" class="d-inline">@csrf
-                                    <button class="btn btn-sm btn-success" onclick="return confirm(@js(__('Confirm this payment? Check the statement first.')))">{{ __('Confirm') }}</button>
+                                    <button class="btn btn-sm btn-success" data-confirm="{{ __('Confirm this payment? Check the statement first.') }}">{{ __('Confirm') }}</button>
                                 </form>
                                 <form method="POST" action="{{ route('platform.payments.reject', ['billingPayment' => $payment->public_id]) }}" class="d-flex gap-1 mt-1">@csrf
                                     <input name="reason" class="form-control form-control-sm" placeholder="{{ __('Reason') }}" aria-label="{{ __('Reason') }}" required minlength="3" maxlength="255">

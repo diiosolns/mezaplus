@@ -19,14 +19,14 @@
         <div class="row g-2">
             <div class="col-md-4">
                 <label class="visually-hidden" for="f-status">{{ __('Status') }}</label>
-                <select id="f-status" name="status" class="form-select" onchange="this.form.submit()">
+                <select id="f-status" name="status" class="form-select" data-autosubmit>
                     <option value="">{{ __('New, read and responded') }}</option>
                     @foreach ($statuses as $s)<option value="{{ $s->value }}" @selected(request('status') === $s->value)>{{ $s->label() }}</option>@endforeach
                 </select>
             </div>
             <div class="col-md-4">
                 <label class="visually-hidden" for="f-rating">{{ __('Rating') }}</label>
-                <select id="f-rating" name="rating" class="form-select" onchange="this.form.submit()">
+                <select id="f-rating" name="rating" class="form-select" data-autosubmit>
                     <option value="">{{ __('Any rating') }}</option>
                     @foreach ([5, 4, 3, 2, 1] as $r)<option value="{{ $r }}" @selected((string) request('rating') === (string) $r)>{{ trans_choice(':count star|:count stars', $r) }}</option>@endforeach
                 </select>
@@ -34,7 +34,7 @@
             @if ($branches->count() > 1)
                 <div class="col-md-4">
                     <label class="visually-hidden" for="f-branch">{{ __('Branch') }}</label>
-                    <select id="f-branch" name="branch" class="form-select" onchange="this.form.submit()">
+                    <select id="f-branch" name="branch" class="form-select" data-autosubmit>
                         <option value="">{{ __('All branches') }}</option>
                         @foreach ($branches as $b)<option value="{{ $b->public_id }}" @selected(request('branch') === $b->public_id)>{{ $b->name }}</option>@endforeach
                     </select>

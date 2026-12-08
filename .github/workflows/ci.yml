@@ -92,6 +92,10 @@ jobs:
       - name: Install QR decode-test tools (pdftoppm, rsvg-convert)
         run: sudo apt-get update -q && sudo apt-get install -y -q --no-install-recommends poppler-utils librsvg2-bin
       - run: composer install --prefer-dist --no-interaction --no-progress
+      - name: Create the empty database for the backup restore check (ADR-0022 §2)
+        run: |
+          mysql -h 127.0.0.1 -uroot -pci-root-only -e "CREATE DATABASE mezaplus_backup_verify CHARACTER SET utf8mb4 COLLATE utf8mb4_unicode_ci; GRANT ALL ON mezaplus_backup_verify.* TO 'mezaplus'@'%';"
+          mysqldump --version
       - run: cp .env.example .env && php artisan key:generate
       - name: Fresh install (migrate + seed twice) on the CI database
         env:

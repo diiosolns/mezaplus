@@ -178,7 +178,8 @@ class PlatformOperationsTest extends TestCase
         $owner = $this->platformOwner();
         $monitor = app(ScheduledTaskMonitor::class);
         $tasks = collect($monitor->status())->keyBy('task');
-        $this->assertCount(14, $tasks);
+        // 14 tasks since Phase 11, plus the daily backup (Phase 12, ADR-0022 §2).
+        $this->assertCount(15, $tasks);
         $this->assertTrue($tasks['analytics:daily']['overdue'], 'never run');
 
         $monitor->dispatched('analytics:daily');

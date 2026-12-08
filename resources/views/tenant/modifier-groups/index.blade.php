@@ -35,7 +35,7 @@
                         @if ($canUpdate)
                             <td class="text-nowrap">
                                 <a href="{{ route('tenant.modifier-groups.edit', ['tenant' => $tenant, 'group' => $group]) }}" class="btn btn-sm btn-outline-primary">{{ __('Edit') }}</a>
-                                <form method="POST" action="{{ route('tenant.modifier-groups.destroy', ['tenant' => $tenant, 'group' => $group]) }}" class="d-inline" onsubmit="return confirm(@js(__('Delete this modifier group?')))">@csrf @method('DELETE')
+                                <form method="POST" action="{{ route('tenant.modifier-groups.destroy', ['tenant' => $tenant, 'group' => $group]) }}" class="d-inline" data-confirm="{{ __('Delete this modifier group?') }}">@csrf @method('DELETE')
                                     <button type="submit" class="btn btn-sm btn-ghost-danger">{{ __('Delete') }}</button>
                                 </form>
                             </td>

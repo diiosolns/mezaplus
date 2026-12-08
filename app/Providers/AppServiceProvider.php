@@ -9,9 +9,11 @@ use App\Enums\Menu\MenuItemStatus;
 use App\Http\Middleware\EnsureBranchAccess;
 use App\Http\Middleware\EnsureFeatureEnabled;
 use App\Http\Middleware\EnsurePermission;
+use App\Http\Middleware\EnsurePlatformUser;
 use App\Http\Middleware\EnsureSubscriptionActive;
 use App\Http\Middleware\EnsureTenantActive;
 use App\Http\Middleware\EnsureTenantMembership;
+use App\Http\Middleware\EnsureTwoFactorEnrolled;
 use App\Http\Middleware\ResolveTenant;
 use App\Livewire\Tenant\Qr\QRCodeGenerator;
 use App\Models\Access\Role;
@@ -50,6 +52,7 @@ use App\Support\TenantContext;
 use App\Support\ThemeResolver;
 use Illuminate\Cache\RateLimiting\Limit;
 use Illuminate\Database\Eloquent\Model;
+use Illuminate\Http\Middleware\TrustProxies;
 use Illuminate\Http\Request;
 use Illuminate\Pagination\Paginator;
 use Illuminate\Queue\Events\JobExceptionOccurred;
@@ -96,6 +99,13 @@ class AppServiceProvider extends ServiceProvider
         Model::shouldBeStrict(! $this->app->isProduction());
         Paginator::useBootstrapFive();
 
+        // Behind a host's proxy or load balancer (ADR-0022 §4): trust its X-Forwarded-* headers
+        // only for the configured addresses, so HTTPS, client IPs and rate limits are right.
+        $proxies = trim((string) config('mezaplus.security.trusted_proxies'));
+        if ($proxies !== '') {
+            TrustProxies::at($proxies === '*' ? '*' : array_values(array_filter(array_map('trim', explode(',', $proxies)))));
+        }
+
         $this->configurePasswords();
         $this->configureRateLimiting();
         $this->configureGates();
@@ -121,6 +131,8 @@ class AppServiceProvider extends ServiceProvider
     private function configureRateLimiting(): void
     {
         RateLimiter::for('auth', fn (Request $request) => Limit::perMinute(10)->by((string) $request->ip()));
+        RateLimiter::for('csp-report', fn (Request $request) => Limit::perMinute(20)->by((string) $request->ip()));
+        RateLimiter::for('two-factor', fn (Request $request) => Limit::perMinute(5)->by('2fa|'.(string) data_get($request->session()->get('login.two_factor'), 'id', '').'|'.$request->ip()));
         RateLimiter::for('password-reset', fn (Request $request) => Limit::perMinute(5)->by((string) $request->ip()));
         RateLimiter::for('registration', fn (Request $request) => Limit::perHour(10)->by((string) $request->ip()));
         RateLimiter::for('invitations', fn (Request $request) => Limit::perHour(30)->by($request->user()?->id ?: (string) $request->ip()));
@@ -216,7 +228,10 @@ class AppServiceProvider extends ServiceProvider
             ->firstOrFail());
 
         // Livewire update requests re-run the original route's tenant middleware.
+        // Platform pages: the platform gate and the two-step sign-in requirement (ADR-0022 §1).
         Livewire::addPersistentMiddleware([
+            EnsurePlatformUser::class,
+            EnsureTwoFactorEnrolled::class,
             ResolveTenant::class,
             EnsureTenantMembership::class,
             EnsureTenantActive::class,

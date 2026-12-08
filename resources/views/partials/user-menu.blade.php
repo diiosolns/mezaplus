@@ -10,6 +10,7 @@
         <div class="dropdown-menu dropdown-menu-end dropdown-menu-arrow">
             <a href="{{ route('account.dashboard') }}" class="dropdown-item">{{ __('Dashboard') }}</a>
             <a href="{{ route('account.profile') }}" class="dropdown-item">{{ __('Profile') }}</a>
+            <a href="{{ route('account.security') }}" class="dropdown-item">{{ __('Security') }}</a>
             <div class="dropdown-divider"></div>
             <form method="POST" action="{{ route('logout') }}">
                 @csrf

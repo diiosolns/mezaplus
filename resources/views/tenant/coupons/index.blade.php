@@ -46,7 +46,7 @@
                 <h2 class="card-title me-auto">{{ __('Vouchers') }}</h2>
                 <form method="GET" class="d-flex gap-2">
                     <label class="visually-hidden" for="status">{{ __('Status') }}</label>
-                    <select id="status" name="status" class="form-select form-select-sm" onchange="this.form.submit()">
+                    <select id="status" name="status" class="form-select form-select-sm" data-autosubmit>
                         <option value="">{{ __('All') }}</option>
                         @foreach (\App\Enums\Campaign\CouponStatus::cases() as $option)
                             <option value="{{ $option->value }}" @selected($status === $option)>{{ $option->label() }}</option>

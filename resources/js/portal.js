@@ -1,3 +1,4 @@
+import './forms';
 // Customer portal enhancements (ADR-0017): menu search and the current-category chip.
 // No framework. Search runs on the items already on the page; the only thing sent is a
 // category tap (ADR-0021 §1 category.views): the category's public id, nothing else.

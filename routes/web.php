@@ -3,6 +3,7 @@
 use App\Http\Controllers\Account\DashboardController;
 use App\Http\Controllers\Account\ProfileController;
 use App\Http\Controllers\Account\RestaurantController;
+use App\Http\Controllers\Account\SecurityController;
 use App\Http\Controllers\Marketing\PageController;
 use App\Http\Controllers\Onboarding\InvitationController;
 use App\Http\Controllers\Onboarding\RegisterRestaurantController;
@@ -58,6 +59,18 @@ Route::middleware(['active', 'throttle:invitation-accept'])->prefix('invitations
 */
 Route::middleware(['auth', 'active'])->prefix('account')->name('account.')->group(function () {
     Route::get('/profile', [ProfileController::class, 'edit'])->name('profile');
+
+    // Two-step sign-in (ADR-0022 §1); changes need a recently confirmed password.
+    // The page asks for the password first; each change checks it was confirmed recently
+    // (a POST cannot be replayed through the confirm page, so it sends the user back here).
+    Route::get('/security', [SecurityController::class, 'show'])->middleware('password.confirm')->name('security');
+    Route::middleware(['throttle:auth'])->prefix('security/two-factor')->name('security.two-factor.')->group(function () {
+        Route::post('/', [SecurityController::class, 'start'])->name('start');
+        Route::post('/confirm', [SecurityController::class, 'confirm'])->name('confirm');
+        Route::post('/cancel', [SecurityController::class, 'cancel'])->name('cancel');
+        Route::post('/recovery-codes', [SecurityController::class, 'recoveryCodes'])->name('recovery-codes');
+        Route::delete('/', [SecurityController::class, 'disable'])->name('disable');
+    });
 
     Route::middleware('verified')->group(function () {
         Route::get('/', DashboardController::class)->name('dashboard');

@@ -99,7 +99,7 @@
                         @else
                             <button name="status" value="inactive" class="btn btn-sm">{{ __('Hide') }}</button>
                         @endif
-                        <button name="status" value="archived" class="btn btn-sm btn-outline-danger" onclick="return confirm(@js(__('Archive this reward? Vouchers already issued can still be used.')))">{{ __('Archive') }}</button>
+                        <button name="status" value="archived" class="btn btn-sm btn-outline-danger" data-confirm="{{ __('Archive this reward? Vouchers already issued can still be used.') }}">{{ __('Archive') }}</button>
                     </form>
                 </div>
             </div>

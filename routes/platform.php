@@ -31,6 +31,7 @@ Route::patch('/tenants/{tenant:public_id}/status', [TenantStatusController::clas
 Route::get('/users', [UserController::class, 'index'])->name('users.index');
 Route::get('/users/{user}', [UserController::class, 'show'])->name('users.show');
 Route::patch('/users/{user}/status', [UserController::class, 'updateStatus'])->name('users.status');
+Route::delete('/users/{user}/two-factor', [UserController::class, 'resetTwoFactor'])->name('users.two-factor.reset');
 Route::post('/users/{user}/roles', [UserController::class, 'grantRole'])->name('users.roles.grant');
 Route::delete('/users/{user}/roles/{roleCode}', [UserController::class, 'revokeRole'])->where('roleCode', '[a-z_]+')->name('users.roles.revoke');
 

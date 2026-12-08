@@ -3,7 +3,7 @@
 <meta name="csrf-token" content="{{ csrf_token() }}">
 <meta name="color-scheme" content="light dark">
 <title>{{ trim(($title ?? '') !== '' ? $title.' · '.config('app.name') : config('app.name')) }}</title>
-<script>
+<script nonce="{{ \Illuminate\Support\Facades\Vite::cspNonce() }}">
     (function () {
         var pref = @json($themePreference ?? 'auto');
         var theme = pref;
