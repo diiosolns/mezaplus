@@ -578,7 +578,8 @@ items and categories cascade (deleting an item or category removes it from offer
 `campaign_schedules_window_chk` (`ends_at > starts_at`: no window crosses midnight).
 
 ### campaign_limits (SRS §07.6) — T, one per campaign
-`max_claims` (required to publish), `max_redemptions` NULL, `per_customer_limit` NULL (unused until Phase 09),
+`max_claims` (required to publish), `max_redemptions` NULL, `per_customer_limit` NULL (1–100, used since Phase 09:
+non-void vouchers per verified customer, ADR-0019 §13),
 `claimed_count`, `redeemed_count` (changed only under the campaign and limits row locks). CHECK
 `campaign_limits_counts_chk`: counts never exceed their maxima, `redeemed_count ≤ claimed_count`.
 
@@ -586,7 +587,7 @@ items and categories cascade (deleting an item or category removes it from offer
 | Column | Type | Notes |
 |---|---|---|
 | campaign_id | BIGINT | composite FK → `campaigns`, restrict |
-| customer_id | BIGINT NULL | no FK until Phase 09 |
+| customer_id | BIGINT NULL | the verified holder; composite FK `coupons_customer_fk` → `customers`, restrict (Phase 09) |
 | visitor_id | BIGINT NULL | FK `visitor_sessions`, set null |
 | branch_id | BIGINT NULL | where it was claimed; composite FK → `branches`, restrict (deviation) |
 | public_id | CHAR(26) | ULID in the holder's link |
@@ -613,12 +614,79 @@ quantity, unit price; deviation), `idempotency_key` (unique per restaurant; devi
 `redemption_id` (unique, composite FK, restrict), `reason` VARCHAR(255), `reversed_by` (FK `users`, set null),
 `reversed_at`.
 
+## Phase 09 tables (customers, verification, visits — ADR-0019)
+
+Migrations `2026_12_13_100100_create_customers_tables`, `..._100200_create_customer_verification_tables`,
+`..._100300_add_customer_foreign_keys`. All additive; the last one checks for orphan `customer_id` values before
+adding each foreign key and stops with an error if it finds any.
+
+### customers (SRS §07.7) — T
+| Column | Type | Notes |
+|---|---|---|
+| public_id | CHAR(26) | ULID used in staff URLs |
+| name | VARCHAR(80) NULL | |
+| phone_hash, email_hash | CHAR(64) `ascii_bin` NULL | HMAC blind index per restaurant; unique `(tenant_id, phone_hash)`, `(tenant_id, email_hash)` (deviation) |
+| phone_ciphertext, email_ciphertext | TEXT NULL | Laravel encryption of the E.164 number / lower-case email (deviation) |
+| phone_verified_at, email_verified_at | TIMESTAMP NULL | |
+| birth_month, birth_day | TINYINT NULL | no year (deviation from `birthday`) |
+| birthday_set_at | TIMESTAMP NULL | birthday offers need it 30 days old |
+| status | VARCHAR(20) | `active/blocked/erased` |
+| visit_code_hash, visit_code_expires_at | CHAR(64) / TIMESTAMP NULL | current visit code (HMAC), unique per restaurant |
+| registered_at, last_seen_at, erased_at | TIMESTAMP | `last_seen_at` drives retention |
+
+Unique `(tenant_id, id)` for composite FKs. CHECK `customers_state_chk`: status values, month 1–12 and day 1–31 both
+set or both empty, a non-erased customer has a phone or email hash, `erased_at` set exactly when erased. Rows are
+never deleted (erasure empties them).
+
+### customer_consents (SRS §07.7) — T
+`customer_id` (composite FK, restrict), `consent_type` (`service/marketing`), `policy_version` VARCHAR(20), `source`
+(`portal/staff/erasure/retention`, deviation), `granted_at`, `revoked_at` NULL, generated `active_type`
+(= type while not revoked) with unique `(customer_id, active_type)`: one active consent per type, history kept.
+
+### customer_visits (SRS §07.7) — T
+| Column | Type | Notes |
+|---|---|---|
+| public_id | CHAR(26) | deviation |
+| customer_id, branch_id | BIGINT | composite FKs → `customers`, `branches`, restrict |
+| verified_by | BIGINT NULL | FK `users`, set null |
+| receipt_reference | VARCHAR(40) | as typed |
+| receipt_key | VARCHAR(40) `ascii_bin` | normalised (deviation) |
+| purchase_amount | DECIMAL(18,2) | > 0 |
+| source | VARCHAR(20) | `staff/redemption` (deviation) |
+| coupon_redemption_id | BIGINT NULL | unique; composite FK → `coupon_redemptions` (deviation) |
+| idempotency_key | VARCHAR(64) | unique per restaurant (deviation) |
+| status | VARCHAR(20) | `recorded/reversed` |
+| active_receipt_key | generated | `receipt_key` while recorded; unique `(tenant_id, branch_id, active_receipt_key)` |
+| visited_at, reversed_at, reversed_by, reversal_reason | | reversal within 7 days (deviation) |
+
+CHECK `customer_visits_chk` (amount > 0, status and source values, `reversed_at` set exactly when reversed).
+
+### customer_verification_challenges (SRS §07.8) — T
+`public_id` (deviation), `customer_id` NULL (composite FK, cascade), `channel` (`email/sms`, deviation), `destination_hash` (blind index; deviation from a plain `destination`),
+`destination_hint` (masked), `destination_ciphertext` (encrypted, to create the customer on success), `code_hash`
+(HMAC with the challenge id), `binding_hash` (sha256 of the browser secret), `attempts` (≤ 20 by CHECK, 5 by
+config), `expires_at`, `verified_at`, `invalidated_at`. Deleted 24 hours after creation.
+
+### customer_sessions — T (deviation: new table)
+`customer_id` (composite FK, cascade), `token_hash` CHAR(64) unique, `created_at`, `last_used_at`, `expires_at`,
+`revoked_at`.
+
+### notification_logs (SRS §07.8)
+`tenant_id` NULL (FK, restrict), `recipient_type`, `recipient_id` NULL, `channel`, `purpose`, `destination_hint`
+NULL (masked; emptied on erasure), `status` (`sent/failed/skipped`), `provider`, `error` (exception class only),
+`sent_at`, `created_at`. CHECK: `sent_at` set exactly when sent. Deleted after 90 days. `notification_templates` is not
+created (ADR-0019 §15).
+
+### Customer foreign keys added to earlier tables
+`visitor_sessions_customer_fk`, `qr_scan_events_customer_fk`, `engagement_events_customer_fk`,
+`coupons_customer_fk`, `coupon_redemptions_customer_fk`: `(tenant_id, customer_id)` → `customers (tenant_id, id)`,
+restrict.
+
 ## Coordination with later phases (additive only)
 | Phase | Adds | References |
 |---|---|---|
-| 09 | `customers`, consent, verification | FKs for `customer_id` on `visitor_sessions`, `qr_scan_events`, `engagement_events`, `coupons`, `coupon_redemptions`; uses `campaigns.audience = verified` and `campaign_limits.per_customer_limit` |
-| 10 | loyalty programmes | `offer_type = loyalty`, loyalty QR codes |
+| 10 | loyalty programmes, points, stamps, rewards | `customers`, `customer_visits` (stamps from recorded visits), `offer_type = loyalty`, loyalty QR codes |
 
 ## Pending (later phases)
 
-Customers, loyalty, feedback and notification tables are **not created yet**.
+Loyalty and feedback tables are **not created yet**.

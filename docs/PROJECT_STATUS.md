@@ -10,12 +10,13 @@
 | 06 | Digital menu management | `phase/06-digital-menu` | **Merged** — PR [#6](https://github.com/diiosolns/mezaplus/pull/6), merge `a70327d` |
 | 07 | Dynamic QR codes and mobile customer portal | `phase/07-qr-portal` | **Merged** — PR [#7](https://github.com/diiosolns/mezaplus/pull/7), merge `0a04eb4` |
 | 08 | Promotional campaigns, coupons and redemption | `phase/08-campaigns` | **Merged** — PR [#8](https://github.com/diiosolns/mezaplus/pull/8), merge `f016b73` |
-| 09 | Customer identity, verification and verified visits | — | Not started (prerequisites: docs/phases/08/handover.md) |
-| 10 | Loyalty | — | Not started |
+| 09 | Customer identity, verification and verified visits | `phase/09-customers` | **Ready for review** — not pushed or merged; awaiting Gate A |
+| 10 | Points, visit stamps and rewards | — | Not started (prerequisites: docs/phases/09/handover.md) |
 | 11 | Analytics, exports, feedback | — | Not started |
 | 12 | QA, security, deployment, pilot | — | Not started |
 
-Latest merge: `main` @ `f016b73` (Phase 08). Phase 09 has not started.
+Latest merge: `main` @ `f016b73` (Phase 08). Phase 09 is implemented on `phase/09-customers` (base `029eb29`) and
+awaits the owner's approval to push and open its pull request.
 
 Merge metadata (PR URL, merge SHA) is recorded after the owner approves and the merge is verified on `origin/main`.
 
@@ -63,6 +64,13 @@ Merge metadata (PR URL, merge SHA) is recorded after the owner approves and the 
   approval. Until then payments are recorded manually.
 - Open: data protection — a compliance check against the Tanzania Personal Data Protection Act 2022 (visitor
   cookie, privacy note, retention) before launch (ADR-0017 §18).
+- Recorded for Phase 09 (approved 2026-12-08): ADR-0019 — the 17 customer decisions (email codes only with a real
+  mailer, SMS adapter with no provider, 6-digit codes and throttles, generic answers, password-less accounts,
+  per-restaurant sessions, encrypted contacts with blind indexes, versioned consent, export/erasure/24-month
+  retention, restricting FKs, masked staff views, `visits.record` and receipt-based visits, per-customer limits,
+  welcome/returning/birthday/exclusive offers, `notification_logs` only, all plans).
 - Open: fraud at the till still depends on staff checking receipts (ADR-0018 Consequences); "one voucher per person"
-  needs verified customers (Phase 09).
+  holds for verified-only offers (Phase 09), not for offers open to anyone.
+- Open: SMS provider — none integrated; phone sign-in stays off until the owner approves a provider and its cost
+  (ADR-0019 §1). Production needs working SMTP for email sign-in.
 - Open: production hosting — confirm PHP 8.3+/MySQL 8 or MariaDB 10.6+ on the cPanel account.

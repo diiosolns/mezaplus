@@ -52,6 +52,7 @@ final class CampaignInput
         public readonly array $schedules,
         public readonly ?int $maxClaims,
         public readonly ?int $maxRedemptions,
+        public readonly ?int $perCustomerLimit,
         public readonly int $voucherValidityMinutes,
         public readonly int $priority,
         public readonly bool $isStackable,
@@ -105,6 +106,17 @@ final class CampaignInput
 
         $maxClaims = self::integer($data['max_claims'] ?? null, 'max_claims', 1, self::MAX_CLAIMS);
         $maxRedemptions = self::integer($data['max_redemptions'] ?? null, 'max_redemptions', 1, self::MAX_CLAIMS);
+
+        // ADR-0019 §13–14: a per-customer limit needs to know the customer, so it makes the offer
+        // verified-only; personal offers are always verified-only; welcome and birthday offers
+        // are once per customer (birthday: once a year).
+        $perCustomer = self::integer($data['per_customer_limit'] ?? null, 'per_customer_limit', 1, 100);
+        if ($offerType->isOncePerCustomer()) {
+            $perCustomer = 1;
+        }
+        if ($offerType->isPersonal() || $perCustomer !== null) {
+            $audience = CampaignAudience::Verified;
+        }
         $validity = self::integer($data['voucher_validity_minutes'] ?? 1440, 'voucher_validity_minutes', 15, self::MAX_VALIDITY_MINUTES) ?? 1440;
 
         return new self(
@@ -128,6 +140,7 @@ final class CampaignInput
             schedules: self::schedules((array) ($data['schedules'] ?? [])),
             maxClaims: $maxClaims,
             maxRedemptions: $maxRedemptions,
+            perCustomerLimit: $perCustomer,
             voucherValidityMinutes: $validity,
             priority: self::integer($data['priority'] ?? 0, 'priority', 0, 100) ?? 0,
             isStackable: filter_var($data['is_stackable'] ?? false, FILTER_VALIDATE_BOOLEAN),
@@ -166,6 +179,7 @@ final class CampaignInput
             'schedules' => $schedules,
             'voucher_validity_minutes' => $this->voucherValidityMinutes,
             'is_stackable' => $this->isStackable,
+            'per_customer_limit' => $this->perCustomerLimit,
         ];
     }
 

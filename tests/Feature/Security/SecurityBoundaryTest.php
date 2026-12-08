@@ -32,21 +32,39 @@ class SecurityBoundaryTest extends TestCase
         $routes = collect(Route::getRoutes()->getRoutes())->filter(fn ($r) => str_starts_with((string) $r->getName(), 'customer.'));
 
         // Phase 07 (ADR-0017): the public portal is sessionless and rate limited. Phase 08
-        // (ADR-0018 §8): the offer claim is its only POST, with its own stricter limiter.
+        // (ADR-0018 §8): the offer claim is a POST with its own stricter limiter. Phase 09
+        // (ADR-0019 §5): the customer account POSTs, each with its own limiter; every portal
+        // route resolves the customer session.
+        $posts = [
+            'customer.offers.claim' => 'throttle:offer-claim',
+            'customer.verify.request' => 'throttle:customer-verify-request',
+            'customer.verify.confirm' => 'throttle:customer-verify-confirm',
+            'customer.profile' => 'throttle:customer-account',
+            'customer.consent' => 'throttle:customer-account',
+            'customer.delete' => 'throttle:customer-account',
+            'customer.logout' => 'throttle:customer-account',
+        ];
         $this->assertEqualsCanonicalizing(
             ['customer.qr', 'customer.restaurant', 'customer.menus', 'customer.menu', 'customer.item', 'customer.media',
-                'customer.offers', 'customer.offers.show', 'customer.offers.claim', 'customer.voucher', 'customer.vouchers'],
+                'customer.offers', 'customer.offers.show', 'customer.offers.claim', 'customer.voucher', 'customer.vouchers',
+                'customer.account', 'customer.verify.request', 'customer.verify', 'customer.verify.confirm',
+                'customer.profile', 'customer.consent', 'customer.export', 'customer.delete', 'customer.logout'],
             $routes->map->getName()->values()->all(),
         );
         foreach ($routes as $route) {
-            $expected = $route->getName() === 'customer.offers.claim' ? ['POST'] : ['GET', 'HEAD'];
+            $expected = isset($posts[$route->getName()]) ? ['POST'] : ['GET', 'HEAD'];
             $this->assertSame($expected, $route->methods(), $route->getName());
             $middleware = $route->gatherMiddleware();
             $this->assertContains('portal', $middleware, $route->getName());
             $this->assertNotContains('web', $middleware, $route->getName());
             $this->assertTrue(collect($middleware)->contains(fn ($m) => str_starts_with((string) $m, 'throttle:')), $route->getName().' is not rate limited');
+            if ($route->getName() !== 'customer.qr') {
+                $this->assertContains('customer.session', $middleware, $route->getName());
+            }
         }
-        $this->assertContains('throttle:offer-claim', Route::getRoutes()->getByName('customer.offers.claim')->gatherMiddleware());
+        foreach ($posts as $name => $limiter) {
+            $this->assertContains($limiter, Route::getRoutes()->getByName($name)->gatherMiddleware(), $name);
+        }
 
         $this->get('/app/any-restaurant/dashboard')->assertRedirect(route('login'));
         $this->get('/r/any-restaurant')->assertNotFound();

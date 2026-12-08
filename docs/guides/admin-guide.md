@@ -256,10 +256,12 @@ show the code (`XXXXX-XXXXX`) when they pay.
   what they were promised. You can still change the texts, move the end date and raise the number of vouchers.
 - **Banner and sharing:** upload an optional banner (at least 800 × 300). The campaign page shows the public link and
   the offer QR codes; **New QR code** creates one (choose *Offer*).
-- **How many vouchers?** Customers are anonymous until customer verification arrives, so MezaPlus cannot guarantee
-  "one per person": a phone gets its own voucher back if it asks again, but another phone can claim another one. The
-  number of vouchers is the real limit — set it with that in mind. Offers for verified, new, returning or birthday
-  customers and loyalty offers come in later updates.
+- **Who can claim it?** *Anyone* offers need no account: a phone gets its own voucher back if it asks again, but
+  another phone can claim another one, so the number of vouchers is the real limit. Choose *Verified customers* to
+  ask customers to sign in first; then **Vouchers per customer** really limits each person on every phone (setting it
+  switches the offer to verified customers). *Welcome* (new customers, first 30 days, once), *Returning customer*
+  (after a visit you recorded), *Birthday* (a week either side, once a year) and *Exclusive* offers are only shown to
+  signed-in customers who allow personal offers. Loyalty offers come in a later update.
 
 **At the till (Vouchers screen):**
 1. Choose your branch, type the customer's code and press **Check**. Waiters can check a voucher; only cashiers,
@@ -275,6 +277,33 @@ show the code (`XXXXX-XXXXX`) when they pay.
 The list shows only the last four characters of each code; the full code stays on the customer's phone. If your
 subscription is restricted, offers disappear and nobody can claim new vouchers, but vouchers already given out can
 still be checked and redeemed.
+
+## Customers and visits (for restaurant owners, managers, branch managers and cashiers)
+Customers can create an account on your restaurant page (**My account**, the person icon at the top). They type their
+email address, receive a 6-digit code and type it in; there is no password. They must accept the privacy notice;
+personal offers are optional and they can turn them off at any time. Browsing the menu and offers for *Anyone* never
+need an account. Your customers are yours only: the same person at another restaurant is a separate customer.
+
+- **Before you announce accounts:** sign-in codes are sent by email, so the platform must have working email (SMTP).
+  Sign-in by SMS is not available yet: no SMS provider has been approved. If no sign-in method is available, the page
+  says so and offers for verified customers cannot be claimed.
+- **Record a visit (Visits):** the customer opens *My account* and shows the 6-character visit code (it changes every
+  10 minutes). Choose your branch, type the code and press **Find**, then **check the receipt** and enter the receipt
+  number and the purchase amount, and press **Record visit**. A receipt counts once per branch; pressing twice does not
+  record two visits. Members who can see customers may also find them by their full phone number or email. When a
+  signed-in customer's voucher is redeemed, the visit is recorded automatically with that receipt. Scanning a QR code
+  or opening the menu is never a visit.
+- **Reverse a visit:** managers and owners can reverse a visit recorded by mistake within 7 days, with a reason. The
+  receipt can then be recorded for the right customer.
+- **Customers screen:** shows everyone who confirmed a phone or email, their verified visits and whether they allow
+  personal offers. Most staff see contact details partly hidden (`a•••@example.com`); owners and managers see them in
+  full and can correct the name or birthday, **Block** a customer (signs them out; they cannot claim offers or collect
+  visits), **Download data** (when a customer asks for a copy) and **Erase personal details** (when a customer asks to
+  be forgotten — this cannot be undone; visits and vouchers stay without the person).
+- **Customers' own rights:** in *My account* customers can download their data, turn personal offers off and delete
+  their account themselves. Accounts unused for 24 months are deleted automatically. These keep working even if your
+  subscription is restricted.
+- **Never ask a customer for their sign-in code.** Staff never need it; only the visit code is shown at the till.
 
 ## Language and theme
 Visitors switch language (EN/SW) and theme (light/dark/system) from the top bar; signed-in users' choices are saved

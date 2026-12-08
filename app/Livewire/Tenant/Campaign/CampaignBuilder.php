@@ -28,8 +28,9 @@ use Livewire\Component;
 /**
  * SRS §10.3 CampaignBuilder (ADR-0018 §1–3, §15): offer type, reward, rules, dates, weekday
  * hours, branches, items and categories, quota, voucher validity, stacking and terms. Saves a
- * draft (or the published campaign) through CampaignService, which validates everything again;
- * offer types that need verified customers are visible but cannot be chosen. Once vouchers
+ * draft (or the published campaign) through CampaignService, which validates everything again.
+ * Personal offers (welcome, returning, birthday, exclusive) and per-customer limits make the
+ * offer verified-only (ADR-0019 §13–14); loyalty offers are visible but cannot be chosen yet. Once vouchers
  * exist, the locked settings are shown read-only. Wording that asks for reviews or ratings is
  * flagged as you type.
  */
@@ -55,6 +56,10 @@ class CampaignBuilder extends Component
     public string $terms = '';
 
     public string $offer_type = 'standard';
+
+    public string $audience = 'anyone';
+
+    public string $per_customer_limit = '';
 
     public string $reward_type = 'percentage';
 
@@ -118,6 +123,8 @@ class CampaignBuilder extends Component
         $this->description = (string) $campaign->description;
         $this->terms = (string) $campaign->terms;
         $this->offer_type = $campaign->offer_type->value;
+        $this->audience = $campaign->audience->value;
+        $this->per_customer_limit = (string) $campaign->limits?->per_customer_limit;
         $this->reward_type = $campaign->reward?->reward_type->value ?? 'percentage';
         $this->discount_value = (string) $campaign->reward?->discount_value;
         $this->max_discount_amount = (string) $campaign->reward?->max_discount_amount;
@@ -158,7 +165,8 @@ class CampaignBuilder extends Component
         $this->resetErrorBag();
         $data = [
             'name' => $this->name, 'title' => $this->title, 'description' => $this->description, 'terms' => $this->terms,
-            'offer_type' => $this->offer_type, 'audience' => CampaignAudience::Anyone->value,
+            'offer_type' => $this->offer_type, 'audience' => $this->audience,
+            'per_customer_limit' => $this->per_customer_limit,
             'reward_type' => $this->reward_type, 'discount_value' => $this->discount_value,
             'max_discount_amount' => $this->max_discount_amount, 'reward_item' => $this->reward_item,
             'min_spend' => $this->min_spend, 'min_eligible_quantity' => $this->min_eligible_quantity,
@@ -203,6 +211,9 @@ class CampaignBuilder extends Component
 
         return view('livewire.tenant.campaign.campaign-builder', [
             'offerTypes' => OfferType::cases(),
+            'audiences' => CampaignAudience::cases(),
+            'personal' => OfferType::tryFrom($this->offer_type)?->isPersonal() ?? false,
+            'oncePerCustomer' => OfferType::tryFrom($this->offer_type)?->isOncePerCustomer() ?? false,
             'rewardTypes' => RewardType::cases(),
             'branchOptions' => Branch::query()->where('status', BranchStatus::Active->value)->orderBy('name')->get(),
             'itemOptions' => $selectedItems->concat($items)->unique('public_id')->values(),

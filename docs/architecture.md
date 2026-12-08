@@ -229,6 +229,39 @@ Still to come: `EnsureSubscriptionActive`, `EnsureFeatureEnabled` (Phase 04), `R
   all-branch scope); `Tenant\Campaign\CouponController` (Vouchers screen, JSON `validate` and `redeem`, `reverse`)
   and Livewire `CouponValidator`.
 
+## Customers, verification and visits (Phase 09, ADR-0019)
+
+- Models in `app/Models/Customer` (`Customer` with encrypted `phone()`/`email()`, `maskedPhone()`/`maskedEmail()`,
+  hidden hashes; `CustomerConsent`, `CustomerVisit`, `CustomerVerificationChallenge`, `CustomerSession`), all
+  `BelongsToTenant`; `Notification\NotificationLog` (not tenant-scoped, platform mail may have no restaurant). Enums
+  in `app/Enums/Customer` and `app/Enums/Notification`; exception `CustomerRejected(reason, message, field)`; DTOs
+  `IssuedChallenge`, `VerifiedCustomer`, `VisitResult`.
+- Identity helpers: `Support\Customer\ContactIdentity` (E.164 phone, lower-case email, HMAC blind index per
+  restaurant), `ContactMask`, `Support\Receipt` (receipt normalisation shared with redemptions).
+- Services (`app/Services/Customer`):
+  - `CustomerVerificationService::request()` (channel check, throttles per address, one open challenge per address,
+    code HMAC, browser binding, generic answer; blocked customers get nothing) and `confirm()` (locks the challenge,
+    counts wrong tries, finds or creates the customer, records consents, audits `customer.registered`/`verified`).
+  - `CustomerSessionService` (start with rotation, resolve per restaurant with idle and absolute expiry, end, endAll).
+  - `CustomerService` (profile, staff update, block, consent grant/withdraw, visitor linking, visit codes, search by
+    blind index or name prefix), `CustomerPrivacyService` (export, erase in place, retention),
+    `CustomerVisitService` (record with receipt and idempotency, record for a redemption, reverse, count).
+  - `PortalFormToken` signs and spends account form tokens (purpose + restaurant + nonce cookie).
+- Notifications: `Contracts\Notifications\SmsGateway` bound from `CUSTOMER_SMS_DRIVER` (only `DisabledSmsGateway`),
+  `Services\Notification\VerificationCodeSender` (email via `Notification::route('mail')->notifyNow()` only with a
+  real mailer, or SMS; writes `notification_logs`; never logs the code or address), `VerificationCodeNotification`.
+- Middleware `customer.session` (`ResolveCustomerSession`) on every portal route puts the signed-in customer on the
+  request. `Customer\AccountController` (extends `PortalController`): sign-in, code confirmation, *My account*,
+  profile, consent, export, delete, sign-out; every POST needs a form token, the nonce cookie and a same-site Origin.
+- Campaign integration: `CampaignEligibilityService::identity()` (verified audience, consent, welcome, returning,
+  birthday) and the per-customer limit; `CampaignSelectionService` filters personal offers for the customer;
+  `CouponIssuanceService::claim()` locks campaign → limits → customer and stores `customer_id`;
+  `CouponRedemptionService` records the visit through `CustomerVisitService::recordForRedemption()`.
+- Staff side: `Tenant\Customer\CustomerController` (`CustomerPolicy`: view, viewContact, update, export) with
+  Livewire `CustomerTable`; `Tenant\Customer\VisitController` with Livewire `VisitRecorder`.
+- Event `CustomerVisitRecorded` (after commit). Jobs: `CleanupExpiredVerificationCodesJob` (hourly),
+  `EraseInactiveCustomersJob` (daily 03:40, per restaurant).
+
 ## Front end
 
 - `resources/js/app.js` imports Tabler's bundled Bootstrap JS and registers the Alpine `themeSwitcher` component on

@@ -138,13 +138,35 @@ To roll back without real data, run `php artisan migrate:rollback --step=3`. Wit
 pre-deployment backup instead (redeploying Phase 07 code with the Phase 08 tables in place is harmless: they are
 ignored, but issued vouchers can no longer be redeemed).
 
+### Upgrading a Phase 08 installation to Phase 09
+1. Back up the database **and `APP_KEY`** (customer contacts are encrypted with it and every lookup hash uses it).
+2. Deploy the code (no new Composer or npm packages), then `php artisan migrate --force`: 3 additive migrations create
+   `customers`, `customer_consents`, `customer_visits`, `customer_verification_challenges`, `customer_sessions` and
+   `notification_logs`, then add `customer_id` foreign keys to `visitor_sessions`, `qr_scan_events`,
+   `engagement_events`, `coupons` and `coupon_redemptions`. The last migration first checks every existing
+   `customer_id` and stops with an error naming the table if any value has no customer (before Phase 09 they are all
+   empty); nothing is changed in that case.
+3. `php artisan db:seed --class=ProductionSeeder --force` to add the new permission `visits.record` and give it to the
+   Branch Manager and Cashier system roles (idempotent; custom roles are not touched).
+4. Configure a real mailer (`MAIL_MAILER=smtp` and its `MAIL_*` values) — customers sign in with emailed codes, and
+   with the `log` mailer email sign-in is switched off. Leave `CUSTOMER_SMS_DRIVER=none`: no SMS provider is approved.
+   Set `CUSTOMER_POLICY_VERSION` and `CUSTOMER_RETENTION_MONTHS` if the defaults (`2026-12`, 24) do not fit.
+5. `php artisan optimize`. The scheduler now also runs `CleanupExpiredVerificationCodesJob` hourly and
+   `EraseInactiveCustomersJob` daily at 03:40 (both queued).
+6. Check: on a phone over https, open *My account* on a restaurant page, ask for a code, confirm it, then show the
+   visit code to a cashier who records a visit on **Visits**; download the data and delete the test account.
+
+To roll back without real data, run `php artisan migrate:rollback --step=3`. With real data, restore the
+pre-deployment backup instead.
+
 ## Cron (cPanel → Cron Jobs, every minute)
 ```
 * * * * * cd /home/USER/mezaplus && php artisan schedule:run >> /dev/null 2>&1
 ```
 The scheduler runs the billing jobs (`routes/console.php`): `ProcessSubscriptionsJob` hourly and
 `SendSubscriptionRemindersJob` daily at 08:00, since Phase 07 `CleanupExpiredVisitorSessionsJob` daily at 03:10, and
-since Phase 08 `ProcessCampaignSchedulesJob` every minute and `ExpireCouponsJob` every 5 minutes.
+since Phase 08 `ProcessCampaignSchedulesJob` every minute and `ExpireCouponsJob` every 5 minutes, and since Phase 09
+`CleanupExpiredVerificationCodesJob` hourly and `EraseInactiveCustomersJob` daily at 03:40.
 All are queued jobs, so the queue must also be processed. Without
 persistent workers, add a second cron entry:
 ```
@@ -153,10 +175,11 @@ persistent workers, add a second cron entry:
 `retry_after` (config/queue.php, default 90 s) must stay above `--timeout`.
 Queued work so far: the contact-inquiry email, the new-restaurant notification to the support address, and employee
 invitation / "added to restaurant" emails (invitation payloads are encrypted in the `jobs` table), the billing jobs and
-subscription reminder/restriction emails.
+subscription reminder/restriction emails. Customer sign-in codes (Phase 09) are **not** queued: they are sent during
+the request, so a slow SMTP server slows the sign-in page.
 
 ## Rollback
-Code: redeploy the previous release. Schema: Phase 01–08 migrations can be rolled back with
+Code: redeploy the previous release. Schema: Phase 01–09 migrations can be rolled back with
 `php artisan migrate:rollback --step=N` **only on an environment without real data**; on production restore
 from the pre-deployment backup instead.
 

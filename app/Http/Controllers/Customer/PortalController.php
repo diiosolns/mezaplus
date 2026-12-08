@@ -187,6 +187,19 @@ class PortalController extends Controller
         ])->withHeaders(['Cache-Control' => 'private, no-cache', 'Vary' => 'Cookie']);
     }
 
+    /** The form must come from this site (Origin, or Referer when a browser omits Origin). */
+    protected function sameOrigin(Request $request): bool
+    {
+        $expected = $request->getSchemeAndHttpHost();
+        $origin = $request->headers->get('Origin');
+        if (is_string($origin) && $origin !== '' && $origin !== 'null') {
+            return hash_equals($expected, rtrim($origin, '/'));
+        }
+        $referer = $request->headers->get('Referer');
+
+        return is_string($referer) && str_starts_with($referer, $expected.'/');
+    }
+
     protected function unavailable(int $status, ?Tenant $tenant = null): Response
     {
         return response()->view('customer.unavailable', ['restaurant' => $tenant, 'status' => $status], $status)

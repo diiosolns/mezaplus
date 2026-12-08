@@ -2,6 +2,7 @@
 
 namespace App\Providers;
 
+use App\Contracts\Notifications\SmsGateway;
 use App\DTOs\Restaurant\ReadinessItem;
 use App\Enums\Access\PermissionScope;
 use App\Enums\Menu\MenuItemStatus;
@@ -18,6 +19,7 @@ use App\Models\Billing\Invoice;
 use App\Models\Billing\Payment;
 use App\Models\Billing\TenantSubscription;
 use App\Models\Campaign\Campaign;
+use App\Models\Customer\Customer;
 use App\Models\Menu\Menu;
 use App\Models\Menu\MenuItem;
 use App\Models\Qr\QrCode;
@@ -27,6 +29,7 @@ use App\Models\Tenancy\TenantMembership;
 use App\Models\User;
 use App\Policies\BranchPolicy;
 use App\Policies\CampaignPolicy;
+use App\Policies\CustomerPolicy;
 use App\Policies\EmployeeInvitationPolicy;
 use App\Policies\MenuItemPolicy;
 use App\Policies\MenuPolicy;
@@ -37,6 +40,7 @@ use App\Policies\UserPolicy;
 use App\Services\Access\PlatformAccessService;
 use App\Services\Access\TenantAccessService;
 use App\Services\Billing\FeatureAccessService;
+use App\Services\Notification\Sms\DisabledSmsGateway;
 use App\Services\Restaurant\PublishReadinessService;
 use App\Support\Access\PermissionCatalog;
 use App\Support\TenantContext;
@@ -64,6 +68,10 @@ class AppServiceProvider extends ServiceProvider
         // One tenant context per request / per job (scoped instances are flushed by the
         // queue worker between jobs; we also clear explicitly below).
         $this->app->scoped(TenantContext::class);
+        // SMS provider (ADR-0019 §1): only the disabled driver exists until a provider is approved.
+        $this->app->singleton(SmsGateway::class, fn () => match ((string) config('customers.channels.sms.driver', 'none')) {
+            default => new DisabledSmsGateway,
+        });
         // Plan features are cached per request/job only (limits can change at any time).
         $this->app->scoped(FeatureAccessService::class);
         // Later modules add readiness checks per request (Phase 06 menu items).
@@ -121,6 +129,10 @@ class AppServiceProvider extends ServiceProvider
         // Campaigns (ADR-0018 §8): claims per IP, voucher checks per staff member.
         RateLimiter::for('offer-claim', fn (Request $request) => Limit::perMinute((int) config('campaigns.claims_per_minute', 10))->by((string) $request->ip()));
         RateLimiter::for('coupon-check', fn (Request $request) => Limit::perMinute((int) config('campaigns.checks_per_minute', 30))->by($request->user()?->id ?: (string) $request->ip()));
+        // Customer verification (ADR-0019 §2): codes asked for and confirmations tried per IP.
+        RateLimiter::for('customer-verify-request', fn (Request $request) => Limit::perHour((int) config('customers.verification.requests_per_ip_per_hour', 10))->by((string) $request->ip()));
+        RateLimiter::for('customer-verify-confirm', fn (Request $request) => Limit::perHour((int) config('customers.verification.confirms_per_ip_per_hour', 20))->by((string) $request->ip()));
+        RateLimiter::for('customer-account', fn (Request $request) => Limit::perMinute(20)->by((string) $request->ip()));
         RateLimiter::for('uploads', fn (Request $request) => Limit::perMinute(20)->by($request->user()?->id ?: (string) $request->ip()));
     }
 
@@ -135,6 +147,7 @@ class AppServiceProvider extends ServiceProvider
         Gate::policy(TenantMembership::class, TenantMembershipPolicy::class);
         Gate::policy(Role::class, RolePolicy::class);
         Gate::policy(Branch::class, BranchPolicy::class);
+        Gate::policy(Customer::class, CustomerPolicy::class);
         Gate::policy(EmployeeInvitation::class, EmployeeInvitationPolicy::class);
         Gate::policy(User::class, UserPolicy::class);
         Gate::policy(Menu::class, MenuPolicy::class);

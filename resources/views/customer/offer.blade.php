@@ -6,6 +6,11 @@
     <img src="{{ route('customer.media', ['restaurant' => $tenant->slug, 'media' => $offer->banner->public_id]) }}" alt="" class="w-100 rounded object-fit-cover mb-3" style="aspect-ratio: 16 / 7" decoding="async">
 @endif
 <h1 class="mb-1">{{ $offer->title }}</h1>
+@if ($offer->offer_type->isPersonal())
+    <span class="badge bg-purple-lt mb-2"><i class="ti ti-star" aria-hidden="true"></i> {{ __('Just for you') }}</span>
+@elseif ($offer->audience === \App\Enums\Campaign\CampaignAudience::Verified)
+    <span class="badge bg-azure-lt mb-2"><i class="ti ti-user-check" aria-hidden="true"></i> {{ __('For verified customers') }}</span>
+@endif
 <p class="h3 mb-2"><i class="ti ti-gift" aria-hidden="true"></i> {{ \App\Support\Campaign\OfferText::reward($offer) }}</p>
 @if ($offer->description)<p>{!! nl2br(e($offer->description)) !!}</p>@endif
 
@@ -28,6 +33,13 @@
         <button type="submit" class="btn btn-brand btn-lg w-100"><i class="ti ti-ticket me-1" aria-hidden="true"></i>{{ __('Get my voucher') }}</button>
     </form>
     <p class="small text-secondary mt-2">{{ __('Show the voucher code to the cashier when you pay. Staff check your receipt before applying the discount.') }}</p>
+@elseif ($eligibility->reason === 'identity_required')
+    <div class="alert alert-info" role="status">{{ $eligibility->message }}</div>
+    <a href="{{ route('customer.account', ['restaurant' => $tenant->slug, 'return' => 'offers/'.$offer->public_id] + $query) }}" class="btn btn-brand btn-lg w-100"><i class="ti ti-login me-1" aria-hidden="true"></i>{{ __('Sign in to claim') }}</a>
+    <p class="small text-secondary mt-2">{{ __('We send a one-time code to your phone or email. No password, no app.') }}</p>
+@elseif ($eligibility->reason === 'consent')
+    <div class="alert alert-info" role="status">{{ $eligibility->message }}</div>
+    <a href="{{ route('customer.account', ['restaurant' => $tenant->slug] + $query) }}#consent" class="btn btn-outline-secondary w-100">{{ __('My account') }}</a>
 @else
     <div class="alert alert-secondary" role="status">{{ $eligibility->message }}</div>
 @endif

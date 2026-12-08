@@ -44,6 +44,9 @@
             @if ($logoUrl)<img src="{{ $logoUrl }}" alt="" width="36" height="36" class="rounded bg-white object-fit-contain">@endif
             <span class="fw-bold">{{ $brand->displayName }}</span>
         </a>
+        <a href="{{ route('customer.account', ['restaurant' => $tenant->slug] + $query) }}" class="btn btn-sm btn-link px-1" rel="nofollow" title="{{ __('My account') }}">
+            <i class="ti ti-user-circle fs-2" aria-hidden="true"></i><span class="visually-hidden">{{ __('My account') }}</span>
+        </a>
         <nav aria-label="{{ __('Language') }}" class="d-flex gap-1">
             @foreach (\App\Support\Locales::supported() as $code => $language)
                 <a href="{{ $langUrl($code) }}" lang="{{ $code }}" hreflang="{{ $code }}" class="btn btn-sm portal-lang btn-link text-uppercase fw-semibold" @if ($locale === $code) aria-current="true" @endif title="{{ $language }}">{{ $code }}</a>
@@ -67,7 +70,8 @@
 </main>
 <footer class="container container-tight text-center small text-secondary py-4">
     <p class="mb-1">{{ __('Prices in :currency. Ask staff about allergens before ordering.', ['currency' => $tenant->currency]) }}</p>
-    <p class="mb-0">{{ __('Powered by') }} <a href="{{ route('home') }}" class="text-reset">MezaPlus</a> · {{ __('We count visits anonymously; no account needed.') }}</p>
+    <p class="mb-0">{{ __('Powered by') }} <a href="{{ route('home') }}" class="text-reset">MezaPlus</a> · {{ __('We count visits anonymously; no account needed.') }}
+        · <a href="{{ route('customer.account', ['restaurant' => $tenant->slug] + $query) }}#privacy" class="text-reset" rel="nofollow">{{ __('Privacy') }}</a></p>
 </footer>
 </body>
 </html>

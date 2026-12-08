@@ -53,6 +53,7 @@
                     <dt class="col-sm-4">{{ __('Days and hours') }}</dt><dd class="col-sm-8">{{ \App\Support\Campaign\OfferText::schedule($campaign) ?? __('All day') }}</dd>
                     <dt class="col-sm-4">{{ __('Branches') }}</dt><dd class="col-sm-8">{{ $campaign->branches->pluck('name')->implode(', ') ?: '—' }}</dd>
                     <dt class="col-sm-4">{{ __('Conditions') }}</dt><dd class="col-sm-8">{{ implode(' · ', \App\Support\Campaign\OfferText::conditions($campaign)) ?: __('None') }}</dd>
+                    <dt class="col-sm-4">{{ __('Vouchers per customer') }}</dt><dd class="col-sm-8">{{ $campaign->limits?->per_customer_limit ?? __('No limit') }}@if ($campaign->offer_type === \App\Enums\Campaign\OfferType::Birthday) {{ __('(per year)') }}@endif</dd>
                     <dt class="col-sm-4">{{ __('Voucher valid for') }}</dt><dd class="col-sm-8">{{ \App\Support\Campaign\OfferText::validity($campaign->voucher_validity_minutes) }}</dd>
                     <dt class="col-sm-4">{{ __('Priority') }}</dt><dd class="col-sm-8">{{ $campaign->priority }}</dd>
                     @if ($campaign->terms)<dt class="col-sm-4">{{ __('Terms') }}</dt><dd class="col-sm-8">{!! nl2br(e($campaign->terms)) !!}</dd>@endif

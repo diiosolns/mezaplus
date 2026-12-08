@@ -42,6 +42,12 @@ MAIL_MAILER=smtp           # with MAIL_HOST/PORT/USERNAME/PASSWORD/FROM_ADDRESS
 | `RESTAURANT_DEFAULT_CURRENCY` | `TZS` | Default currency for new restaurants (`config/restaurant.php`) |
 | `RESTAURANT_DEFAULT_TIMEZONE` | `Africa/Dar_es_Salaam` | Default restaurant time zone |
 | `RESTAURANT_DEFAULT_LOCALE` | `en` | Default restaurant language |
+| `CUSTOMER_EMAIL_VERIFICATION` | `true` | Offer email sign-in codes. Works only with a real mailer (`MAIL_MAILER=smtp`, …): with `log` or `array` email sign-in is switched off so a code is never written to a log (ADR-0019 §1) |
+| `CUSTOMER_SMS_DRIVER` | `none` | SMS adapter for phone sign-in. Only `none` exists: **no SMS provider is integrated** until the owner approves one (ADR-0019 §1) |
+| `CUSTOMER_POLICY_VERSION` | `2026-12` | Version of the customer privacy notice stored with every consent. Change it when the notice text changes |
+| `CUSTOMER_RETENTION_MONTHS` | `24` | Customers with no activity for this many months are erased by the daily job; `0` turns automatic erasure off |
+| `CUSTOMER_VERIFY_REQUESTS_PER_HOUR` | `10` | Code requests per IP address per hour |
+| `CUSTOMER_VERIFY_CONFIRMS_PER_HOUR` | `20` | Code confirmations per IP address per hour |
 
 After changing `.env` on a server with cached config, run `php artisan config:cache` (or `config:clear`).
 
@@ -77,6 +83,17 @@ Plans, prices and plan features are runtime data, edited at **/platform/plans** 
   and `mezaplus_vouchers` (this browser's vouchers, at most 10). Builder limits are code constants: voucher validity
   15 minutes to 90 days, priority 0–100, title ≤ 120 and name ≤ 80 characters, terms ≤ 2,000.
   `config/media.php` adds `campaign_banner` (min 800×300, stored within 1600×900).
+- `config/customers.php` (Phase 09, ADR-0019): default country code 255; codes of 6 digits valid 10 minutes, 5 wrong
+  tries, a new code per address after 60 s and at most 3 per 10 minutes, challenges kept 24 hours; customer session
+  cookie `mezaplus_customer` (30 days idle, 90 days at most), challenge cookie `mezaplus_verify`, form nonce cookie
+  `mezaplus_form` (form tokens 30 minutes); visit codes of 6 characters valid 10 minutes; visit reversal 7 days;
+  offers: welcome within 30 days of registering, birthday ±7 days with the birthday saved 30 days before;
+  `notification_logs` kept 90 days.
+- **Email sign-in needs working SMTP.** Without it nobody can create an account and offers for verified customers
+  cannot be claimed. Test the mailer before announcing accounts to customers.
+- **`APP_KEY` also protects customer identities** (Phase 09): phone and email blind indexes, verification and visit
+  codes are HMACs with `APP_KEY` and the contacts are encrypted with it. Rotating the key makes every customer
+  impossible to find and their contacts unreadable.
 - **`APP_KEY` protects voucher codes:** codes are stored as an HMAC with `APP_KEY` plus an encrypted copy. Rotating the
   key makes every issued voucher impossible to find or show; do not rotate it while vouchers are outstanding.
 - `APP_URL` is the address printed in QR codes (`/q/{token}`). Changing it later does not change printed codes;

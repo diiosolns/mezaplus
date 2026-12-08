@@ -8,6 +8,7 @@ use App\Http\Middleware\EnsureSubscriptionActive;
 use App\Http\Middleware\EnsureTenantActive;
 use App\Http\Middleware\EnsureTenantMembership;
 use App\Http\Middleware\EnsureUserIsActive;
+use App\Http\Middleware\ResolveCustomerSession;
 use App\Http\Middleware\ResolveTenant;
 use App\Http\Middleware\SecurityHeaders;
 use App\Http\Middleware\SetLocale;
@@ -57,6 +58,7 @@ return Application::configure(basePath: dirname(__DIR__))
             'tenant.active' => EnsureTenantActive::class,
             'tenant.permission' => EnsurePermission::class,
             'tenant.branch' => EnsureBranchAccess::class,
+            'customer.session' => ResolveCustomerSession::class,
             'subscription.active' => EnsureSubscriptionActive::class,
             'feature' => EnsureFeatureEnabled::class,
         ]);

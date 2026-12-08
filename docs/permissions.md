@@ -38,12 +38,13 @@ Platform roles never grant restaurant permissions, and restaurant memberships ne
 Management: `php artisan mezaplus:create-platform-admin [--role=owner|administrator|support]`,
 `php artisan mezaplus:platform:role grant|revoke <email> <role>`, or **Platform → Users** (Owner only). Grants and revocations are written to `activity_logs`. Revoking the last Owner is refused (row-locked check).
 
-## Tenant permission catalogue (SRS §08) — 47 codes
+## Tenant permission catalogue (SRS §08) — 48 codes
 dashboard.view · branches.view/create/update/delete · employees.view/create/update/deactivate · roles.view/manage ·
 menus.view/create/update/publish/delete · qr_codes.view/create/update/download/deactivate ·
 campaigns.view/create/update/publish/pause · coupons.view/validate/redeem/reverse ·
 loyalty.view/configure/award/adjust/redeem · customers.view/manage/export · feedback.view/respond ·
-reports.view/export · branding.manage · settings.manage · subscription.view/manage · audit_logs.view
+reports.view/export · branding.manage · settings.manage · subscription.view/manage · audit_logs.view ·
+visits.record (Phase 09 addition, ADR-0019 §11)
 
 ## System restaurant roles
 Following the SRS §08 capability matrix. Roles the matrix does not detail use the narrowest reasonable set.
@@ -51,13 +52,13 @@ Every row below is asserted permission-by-permission and screen-by-screen in `Ro
 
 | Role (code) | Permissions |
 |---|---|
-| Owner (`owner`) | all 47 |
+| Owner (`owner`) | all 48 |
 | Manager (`manager`) | all except `subscription.*` |
-| Branch Manager (`branch_manager`) | dashboard, branches/employees/menus/qr/campaigns view, menus.update, coupons view/validate/redeem, loyalty view/award/redeem, customers/feedback/reports view, feedback.respond |
+| Branch Manager (`branch_manager`) | dashboard, branches/employees/menus/qr/campaigns view, menus.update, coupons view/validate/redeem, loyalty view/award/redeem, customers/feedback/reports view, visits.record, feedback.respond |
 | Menu Manager (`menu_manager`) | dashboard.view, menus.* |
 | Marketing Manager (`marketing_manager`) | dashboard.view, qr_codes.*, campaigns.*, loyalty.view/configure, customers.view, reports.view |
 | Waiter (`waiter`) | dashboard.view, coupons.view/validate |
-| Cashier (`cashier`) | dashboard.view, coupons.view/validate/redeem, loyalty.view/award/redeem |
+| Cashier (`cashier`) | dashboard.view, coupons.view/validate/redeem, loyalty.view/award/redeem, visits.record |
 | Analyst (`analyst`) | dashboard.view, reports.view/export, customers.view, feedback.view |
 | Read Only (`read_only`) | every `*.view` except subscription and audit logs |
 
@@ -179,6 +180,25 @@ System roles: Owner and Manager have everything above (Manager: not the subscrip
 `campaigns.*` but no `coupons.*`. Branch Manager has `campaigns.view` and `coupons.view/validate/redeem`. Cashier has
 `coupons.view/validate/redeem`. Waiter has `coupons.view/validate` (validate only, cannot redeem). Menu Manager and
 Analyst have none; Read Only has `campaigns.view` and `coupons.view`.
+
+## Enforced in Phase 09
+New permission code `visits.record` (ADR-0019 §11; added to existing installations by `ProductionSeeder`, which
+synchronises system roles). The `customers.*` codes now guard real screens.
+
+| Action | Requirement |
+|---|---|
+| `/customers` list and customer page | `customers.view`; contacts masked (`+2557•••••678`, `a•••@example.com`); visit lists only at the member's branches |
+| full phone and email | `customers.manage` (`CustomerPolicy::viewContact`) |
+| edit name and birthday, block, unblock, erase | `customers.manage` |
+| download a customer's data | `customers.export` (audited `customer.exported`) |
+| `/visits`, record a visit | `visits.record` at a branch in the member's branches (the service re-checks the branch) |
+| find a customer by phone or email when recording | `customers.view` as well (otherwise the visit code only) |
+| reverse a visit | `customers.manage` for the visit's branch; reason required; within 7 days |
+| customer's own account, data, consent, deletion | the customer's own session at this restaurant (no staff permission involved) |
+
+System roles: Owner and Manager have all of it. Branch Manager has `customers.view` and `visits.record`. Cashier has
+`visits.record` (visit code only). Marketing Manager, Analyst and Read Only have `customers.view`. Waiter and Menu
+Manager have none. No role except Owner and Manager has `customers.manage` or `customers.export`.
 
 ## Conventions for later phases
 - Check on **every** controller action, Livewire action and API endpoint, not only in navigation.

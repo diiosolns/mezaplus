@@ -16,5 +16,6 @@ final class CouponClaimed implements ShouldDispatchAfterCommit
         public readonly int $campaignId,
         public readonly ?int $branchId,
         public readonly ?int $visitorId,
+        public readonly ?int $customerId = null,
     ) {}
 }

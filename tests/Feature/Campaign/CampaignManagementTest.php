@@ -113,10 +113,8 @@ class CampaignManagementTest extends TestCase
         $r = $live['r'];
         $publish = fn (array $o) => $this->published($r, $o);
 
-        foreach (['welcome', 'returning', 'birthday', 'exclusive', 'loyalty'] as $type) {
-            $this->violation('offer_type', fn () => $publish(['offer_type' => $type]));
-        }
-        $this->violation('audience', fn () => $publish(['audience' => 'verified']));
+        // Phase 09: personal offer types and verified audiences work; loyalty waits for Phase 10.
+        $this->violation('offer_type', fn () => $publish(['offer_type' => 'loyalty']));
         $this->violation('title', fn () => $publish(['title' => 'Leave us a Google review for 10% off']));
         $this->violation('title', fn () => $publish(['terms' => 'Tupe nyota tano']));
         $this->violation('title', fn () => $publish(['description' => 'Give us 5 stars']));

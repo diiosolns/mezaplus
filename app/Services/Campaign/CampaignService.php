@@ -2,6 +2,7 @@
 
 namespace App\Services\Campaign;
 
+use App\Enums\Campaign\CampaignAudience;
 use App\Enums\Campaign\CampaignStatus;
 use App\Enums\Campaign\OfferType;
 use App\Enums\Campaign\RewardType;
@@ -297,10 +298,10 @@ class CampaignService
         $problems = [];
 
         if (! $campaign->offer_type->isEnabled()) {
-            $problems['offer_type'] = __('This kind of offer needs verified customers and is not available yet.');
+            $problems['offer_type'] = __('This kind of offer is not available yet.');
         }
-        if (! $campaign->audience->isEnabled()) {
-            $problems['audience'] = __('Offers for verified customers are not available yet.');
+        if ($campaign->offer_type->isPersonal() && $campaign->audience !== CampaignAudience::Verified) {
+            $problems['audience'] = __('This kind of offer is only for verified customers.');
         }
         if (($word = ReviewWording::found($campaign->title, $campaign->description, $campaign->terms)) !== null) {
             $problems['title'] = __('Offers cannot ask for reviews or ratings (found “:word”). Remove it from the title, description and terms.', ['word' => $word]);
@@ -434,7 +435,7 @@ class CampaignService
             'campaign_id' => $campaign->id,
             'max_claims' => $input->maxClaims,
             'max_redemptions' => $input->maxRedemptions,
-            'per_customer_limit' => null, // enforced from Phase 09 (ADR-0018 §5)
+            'per_customer_limit' => $input->perCustomerLimit, // ADR-0019 §13
         ])->save();
     }
 
@@ -448,6 +449,7 @@ class CampaignService
         ])->all();
         sort($schedules);
         $quantity = $campaign->rule(RuleType::MinEligibleQuantity->value);
+        $perCustomer = $campaign->limits()->value('per_customer_limit');
 
         return [
             'offer_type' => $campaign->offer_type->value,
@@ -465,6 +467,7 @@ class CampaignService
             'schedules' => $schedules,
             'voucher_validity_minutes' => $campaign->voucher_validity_minutes,
             'is_stackable' => $campaign->is_stackable,
+            'per_customer_limit' => $perCustomer === null ? null : (int) $perCustomer,
         ];
     }
 

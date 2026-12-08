@@ -4,7 +4,6 @@ namespace Tests\Feature\Campaign;
 
 use App\Enums\Campaign\CampaignAudience;
 use App\Exceptions\Qr\QrRuleViolation;
-use App\Models\Campaign\Campaign;
 use App\Models\Campaign\CampaignLimit;
 use App\Models\Campaign\Coupon;
 use App\Models\Qr\EngagementEvent;
@@ -197,9 +196,8 @@ class OfferPortalTest extends TestCase
         $this->get(route('customer.offers', ['restaurant' => 'offers-hidden']))->assertStatus(503);
         $this->codeOn($this->get($url));
 
-        // An offer for verified customers cannot be published until Phase 09 exists.
-        $this->assertFalse(CampaignAudience::Verified->isEnabled());
-        $this->assertSame(0, Campaign::acrossTenants()->where('audience', '!=', 'anyone')->count());
+        // Phase 09 enabled offers for verified customers (covered by VerifiedOfferTest).
+        $this->assertTrue(CampaignAudience::Verified->isEnabled());
     }
 
     public function test_an_offer_qr_code_opens_the_offer_while_it_runs_and_the_menu_after(): void

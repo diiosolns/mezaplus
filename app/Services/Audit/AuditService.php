@@ -32,14 +32,16 @@ class AuditService
         ?int $tenantId = null,
         ?User $actor = null,
         string $actorType = 'user',
+        ?int $actorId = null,
     ): ActivityLog {
         $actor ??= Auth::user() instanceof User ? Auth::user() : null;
 
         $log = new ActivityLog;
         $log->forceFill([
             'tenant_id' => $tenantId ?? $this->context->id(),
-            'actor_type' => $actor !== null ? $actorType : 'system',
-            'actor_id' => $actor?->id,
+            // A non-user actor (a verified customer, ADR-0019) is named by type and id.
+            'actor_type' => $actor !== null || $actorId !== null ? $actorType : 'system',
+            'actor_id' => $actor?->id ?? $actorId,
             'action' => $action,
             'subject_type' => $subject !== null ? self::subjectType($subject) : null,
             'subject_id' => $subject?->getKey(),

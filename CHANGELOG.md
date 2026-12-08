@@ -2,6 +2,47 @@
 
 All notable changes are recorded here. Versions follow the phase delivery plan (SRS §15).
 
+## Phase 09: Customer identity, verification and verified visits — ready for review (not merged)
+
+### Added
+- Customer accounts per restaurant (ADR-0019): sign-in and registration with a one-time 6-digit code by email (only
+  with a real mailer) or SMS (adapter only; **no provider integrated**, phone sign-in off); codes stored as HMACs,
+  valid 10 minutes, 5 wrong tries, bound to the asking browser, throttled per address and per IP; generic answers
+  that never reveal whether an account exists; no passwords.
+- Customer sessions in `customer_sessions` (hashed token, HttpOnly cookie scoped to `/r/{slug}`, 30 days idle / 90
+  days total, rotated on every verification, ended on sign-out, block or erasure) and the `customer.session`
+  middleware; signed single-use form tokens, nonce cookie and Origin checks on every account form.
+- Phone and email stored encrypted with a per-restaurant HMAC blind index; birthday as month and day only, set once.
+- Consent: privacy notice (required) and personal offers (optional), versioned, append-only, withdrawable at any time.
+- *My account* on the portal: visit code, vouchers, details, birthday, personal offers on/off, recent visits,
+  download my data (JSON), delete my account; account links in the portal header and footer; sign-in from offers
+  with return to the offer.
+- **Customers** screens (Livewire `CustomerTable`): search by exact phone or email or name prefix; masked contacts
+  unless the member can manage customers; edit, block, unblock, erase, download data; consent history.
+- **Visits** screen (Livewire `VisitRecorder`): staff find the customer by the 6-character visit code (or phone/email
+  with `customers.view`) and record the receipt number and purchase amount; one visit per receipt and branch,
+  idempotent retries, reversal within 7 days; a voucher redemption by a verified customer records the visit itself.
+  Scans and page views never count as visits. New permission `visits.record` (branch managers, cashiers).
+- Offers: *For verified customers* audience; per-customer limit across phones and browsers (claims lock campaign →
+  limits → customer); welcome, returning-customer, birthday and exclusive offers enabled for verified customers who
+  allow personal offers; loyalty offers stay disabled. Vouchers, redemptions, scans and events carry the customer.
+- Privacy jobs: `CleanupExpiredVerificationCodesJob` hourly (challenges after 24 h, notification logs after 90 days),
+  `EraseInactiveCustomersJob` daily at 03:40 (24 months, `CUSTOMER_RETENTION_MONTHS`).
+- 3 additive migrations (`customers`, `customer_consents`, `customer_visits`, `customer_verification_challenges`,
+  `customer_sessions`, `notification_logs`; restricting `customer_id` FKs on five earlier tables after an orphan
+  check); `config/customers.php`; rate limiters `customer-verify-request`, `customer-verify-confirm`,
+  `customer-account`; navigation **Visits** and **Customers**; 167 Swahili strings.
+
+### Changed
+- The portal now has account POST routes besides the offer claim; `SecurityBoundaryTest` asserts the new set.
+- `AuditService::record()` accepts a customer actor (`actor_type = customer`).
+- Receipt normalisation moved to `App\Support\Receipt` (shared by redemptions and visits).
+- Offers for verified customers, per-customer limits and identity-based offer types, disabled in Phase 08, now work.
+
+### Not included
+- Loyalty points, visit stamps and rewards (Phase 10); customer analytics (Phase 11). No SMS provider; no marketing
+  messages are sent.
+
 ## Phase 08: Promotional campaigns, coupons and redemption — merged 2026-12-08 (`f016b73`)
 
 ### Added

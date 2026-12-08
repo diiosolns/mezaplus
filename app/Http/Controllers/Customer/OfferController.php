@@ -2,11 +2,14 @@
 
 namespace App\Http\Controllers\Customer;
 
+use App\Enums\Campaign\CampaignAudience;
 use App\Enums\Campaign\CouponStatus;
 use App\Enums\Qr\EngagementEventType;
 use App\Enums\Tenancy\BranchStatus;
 use App\Exceptions\Campaign\CouponRejected;
+use App\Http\Middleware\ResolveCustomerSession;
 use App\Models\Campaign\Campaign;
+use App\Models\Campaign\Coupon;
 use App\Models\Tenancy\Branch;
 use App\Models\Tenancy\Tenant;
 use App\Services\Billing\FeatureAccessService;
@@ -30,15 +33,19 @@ use Symfony\Component\HttpFoundation\Response;
  * - GET  /r/{restaurant}/voucher/{publicId}?t={token}: the holder's private page; the token is
  *   stored only as a hash. Without it the page is a 404. Never cached, never indexed, and the
  *   token is not leaked in the Referer.
- * - GET  /r/{restaurant}/vouchers: this browser's vouchers, from an HttpOnly cookie.
+ * - GET  /r/{restaurant}/vouchers: this browser's vouchers, from an HttpOnly cookie, and the
+ *   signed-in customer's vouchers (ADR-0019), whose own pages need no link token.
+ * Offers for verified customers need a signed-in customer of this restaurant (ADR-0019 §13);
+ * personal offers are only listed for customers who qualify.
  * Both voucher pages stay reachable while a restricted subscription hides the menu.
  */
 class OfferController extends PortalController
 {
     public function index(Request $request, string $restaurant): Response
     {
-        return $this->page($request, $restaurant, function (Tenant $tenant, ?Branch $branch, string $locale): Response {
-            $offers = app(CampaignSelectionService::class)->availableOffers($tenant, $branch, now());
+        return $this->page($request, $restaurant, function (Tenant $tenant, ?Branch $branch, string $locale) use ($request): Response {
+            $customer = ResolveCustomerSession::customer($request);
+            $offers = app(CampaignSelectionService::class)->availableOffers($tenant, $branch, now(), $customer);
             if (! $this->campaignsEnabled($tenant)) {
                 return $this->unavailable(404, $tenant);
             }
@@ -46,7 +53,8 @@ class OfferController extends PortalController
             return $this->view('customer.offers', $tenant, $branch, $locale, [
                 'offers' => $offers,
                 'offerCount' => $offers->count(),
-                'claimable' => $offers->mapWithKeys(fn (Campaign $c): array => [$c->id => app(CampaignEligibilityService::class)->evaluate($c, $tenant, $branch, now())])->all(),
+                'claimable' => $offers->mapWithKeys(fn (Campaign $c): array => [$c->id => app(CampaignEligibilityService::class)->evaluate($c, $tenant, $branch, now(), customer: $customer)])->all(),
+                'signedIn' => $customer,
             ]);
         });
     }
@@ -54,7 +62,7 @@ class OfferController extends PortalController
     public function show(Request $request, string $restaurant, string $campaign): Response
     {
         return $this->page($request, $restaurant, function (Tenant $tenant, ?Branch $branch, string $locale) use ($request, $campaign): Response {
-            $offer = app(CampaignSelectionService::class)->find($tenant, $campaign, now());
+            $offer = app(CampaignSelectionService::class)->find($tenant, $campaign, now(), ResolveCustomerSession::customer($request));
             if ($offer === null) {
                 return $this->unavailable(404, $tenant);
             }
@@ -72,16 +80,20 @@ class OfferController extends PortalController
                 return $this->unavailable(403, $tenant);
             }
 
-            $offer = app(CampaignSelectionService::class)->find($tenant, $campaign, now());
+            $customer = ResolveCustomerSession::customer($request);
+            $offer = app(CampaignSelectionService::class)->find($tenant, $campaign, now(), $customer);
             if ($offer === null) {
                 return $this->unavailable(404, $tenant);
             }
 
-            // Convenience: this browser already holds a usable voucher for the offer.
-            foreach ($this->browserVouchers($request) as [$publicId, $token]) {
-                $held = app(CouponIssuanceService::class)->forHolder($publicId, $token);
-                if ($held !== null && $held->campaign_id === $offer->id && $held->isUsableAt(now())) {
-                    return $this->toVoucher($tenant, $held->public_id, $token);
+            // Convenience for anonymous offers: this browser already holds a usable voucher for
+            // it. Verified offers are counted per customer instead (ADR-0019 §13).
+            if ($offer->audience === CampaignAudience::Anyone) {
+                foreach ($this->browserVouchers($request) as [$publicId, $token]) {
+                    $held = app(CouponIssuanceService::class)->forHolder($publicId, $token);
+                    if ($held !== null && $held->campaign_id === $offer->id && $held->isUsableAt(now())) {
+                        return $this->toVoucher($tenant, $held->public_id, $token);
+                    }
                 }
             }
 
@@ -91,7 +103,7 @@ class OfferController extends PortalController
             }
 
             try {
-                $voucher = app(CouponIssuanceService::class)->claim($offer, $branch, $this->tracking->currentVisitorId($tenant, $request));
+                $voucher = app(CouponIssuanceService::class)->claim($offer, $branch, $this->tracking->currentVisitorId($tenant, $request), $customer);
             } catch (CouponRejected $e) {
                 return $this->offerPage($request, $tenant, $branch, $locale, $offer, $e->getMessage(), 409);
             }
@@ -106,7 +118,9 @@ class OfferController extends PortalController
     {
         $response = $this->page($request, $restaurant, function (Tenant $tenant, ?Branch $branch, string $locale) use ($request, $voucher): Response {
             $issuance = app(CouponIssuanceService::class);
-            $coupon = $issuance->forHolder($voucher, (string) $request->query('t', ''));
+            // The private link, or the signed-in customer who owns the voucher (SRS §09.3).
+            $coupon = $issuance->forHolder($voucher, (string) $request->query('t', ''))
+                ?? $issuance->forCustomer($voucher, ResolveCustomerSession::customer($request));
             if ($coupon === null) {
                 return $this->unavailable(404, $tenant);
             }
@@ -134,11 +148,18 @@ class OfferController extends PortalController
             foreach ($this->browserVouchers($request) as [$publicId, $token]) {
                 $coupon = $issuance->forHolder($publicId, $token);
                 if ($coupon !== null) {
-                    $held[] = ['coupon' => $coupon->load('campaign'), 'token' => $token, 'status' => $coupon->effectiveStatus()];
+                    $held[$coupon->id] = ['coupon' => $coupon->load('campaign'), 'token' => $token, 'status' => $coupon->effectiveStatus()];
                 }
             }
+            $customer = ResolveCustomerSession::customer($request);
+            if ($customer !== null) {
+                foreach (Coupon::query()->where('customer_id', $customer->id)->with('campaign')->latest('claimed_at')->limit(20)->get()->reverse() as $coupon) {
+                    $held[$coupon->id] ??= ['coupon' => $coupon, 'token' => null, 'status' => $coupon->effectiveStatus()];
+                }
+            }
+            $held = collect($held)->sortBy(fn (array $h): int => $h['coupon']->claimed_at->getTimestamp())->values()->all();
 
-            return $this->view('customer.vouchers', $tenant, $branch, $locale, ['held' => array_reverse($held)]);
+            return $this->view('customer.vouchers', $tenant, $branch, $locale, ['held' => array_reverse($held), 'signedIn' => $customer]);
         }, whileHidden: true);
 
         return $this->private($response);
@@ -147,7 +168,8 @@ class OfferController extends PortalController
     private function offerPage(Request $request, Tenant $tenant, ?Branch $branch, string $locale, Campaign $offer, ?string $error = null, int $status = 200): Response
     {
         $offer->loadMissing(['reward.rewardItem', 'rules', 'schedules', 'limits', 'banner', 'branches', 'menuItems', 'categories']);
-        $eligibility = app(CampaignEligibilityService::class)->evaluate($offer, $tenant, $branch, now());
+        $customer = ResolveCustomerSession::customer($request);
+        $eligibility = app(CampaignEligibilityService::class)->evaluate($offer, $tenant, $branch, now(), customer: $customer);
 
         $cookieName = (string) config('campaigns.claim_cookie');
         $nonce = $request->cookie($cookieName);
@@ -162,6 +184,7 @@ class OfferController extends PortalController
             'claimToken' => ClaimToken::issue($tenant->id, $offer->public_id, $nonce),
             'error' => $error,
             'offerBranches' => $offer->branches->where('status', BranchStatus::Active)->values(),
+            'signedIn' => $customer,
         ]);
         $response->setStatusCode($status);
         $response->headers->set('Cache-Control', 'no-store');
@@ -174,19 +197,6 @@ class OfferController extends PortalController
         $features = app(FeatureAccessService::class);
 
         return $features->enabled($tenant, 'campaigns.enabled') && $features->enabled($tenant, 'coupons.enabled');
-    }
-
-    /** The form must come from this site (Origin, or Referer when a browser omits Origin). */
-    private function sameOrigin(Request $request): bool
-    {
-        $expected = $request->getSchemeAndHttpHost();
-        $origin = $request->headers->get('Origin');
-        if (is_string($origin) && $origin !== '' && $origin !== 'null') {
-            return hash_equals($expected, rtrim($origin, '/'));
-        }
-        $referer = $request->headers->get('Referer');
-
-        return is_string($referer) && str_starts_with($referer, $expected.'/');
     }
 
     /** @return list<array{0: string, 1: string}> public id and token pairs, newest last */
