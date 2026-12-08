@@ -66,6 +66,10 @@ or with `php artisan mezaplus:platform:contact --phone=… --email=…`. Seeders
 
 Plans, prices and plan features are runtime data, edited at **/platform/plans** (ADR-0014). The seeder only inserts missing rows.
 
+E-mail templates (Phase 11) are runtime data in `notification_templates`, edited at **/platform/settings/notifications**;
+without a saved template the built-in text is used. Per restaurant, `tenant_settings` key
+`notifications.feedback_received` (default on) switches the new-feedback e-mail to staff.
+
 ## Fixed application settings
 - `config/tenancy.php`: slug length/pattern and the reserved slug list, business types, default plan intent (`trial`).
 - `config/app.php` `timezone` = `UTC` (do not change).
@@ -111,5 +115,13 @@ Plans, prices and plan features are runtime data, edited at **/platform/plans** 
   (`restricted.public_menu_during_grace` true, `restricted.public_menu_when_restricted` false,
   `restricted.redeem_issued_vouchers` true; applied by Phases 07, 08 and 10 — since Phase 08 it keeps the Vouchers
   screen and the holder's voucher page working while restricted).
+- `config/operations.php` (Phase 11, ADR-0021): the scheduled tasks watched by the health page (name, expected
+  interval in minutes, job class), queue backlog warning 15 minutes, exports (5,000 rows download at once, at most
+  200,000 rows, files kept 24 hours on the `local` private disk under `exports/{tenant}/`), feedback retention 24
+  months and 10 feedback submissions per IP per hour. Other limits are code constants: comment ≤ 1,000 and reply
+  ≤ 2,000 characters, 10 review links per restaurant, 3 pending exports per person, reports up to 366 days
+  (90 without `analytics.advanced`), support messages ≤ 5,000 characters and 10 new tickets per restaurant per hour.
+- Rate limiters (Phase 11): `portal-beacon` 60/min per IP, `feedback` (above), `exports` and `support` 10/min per
+  user (`AppServiceProvider`).
 - `config/navigation.php`: workspace navigation items with required abilities.
 - `config/livewire.php`: class-based components, brand progress-bar colour.

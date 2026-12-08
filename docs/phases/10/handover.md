@@ -51,7 +51,7 @@ php artisan loyalty:reconcile                                      # exit 0 when
 php artisan serve
 ```
 
-To try it manually (a restaurant on Business or Enterprise, a verified test customer from Phase 09):
+To try it manually (a restaurant on Business or Premium, a verified test customer from Phase 09):
 1. **Loyalty → Create a programme:** points, 1 point per TZS 1,000, welcome bonus 50; **Start programme**; add a
    reward costing 100 points.
 2. On the phone, *My account* shows the visit code. **Loyalty → Award points or stamps:** the code, a receipt number

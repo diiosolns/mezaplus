@@ -220,6 +220,40 @@ System roles: Owner and Manager have all `loyalty.*` codes. Branch Manager and C
 `loyalty.award`, `loyalty.redeem`. Marketing Manager has `loyalty.view` and `loyalty.configure`. Read Only has
 `loyalty.view`. Waiter, Menu Manager and Analyst have none. Only Owner and Manager have `loyalty.adjust`.
 
+## Enforced in Phase 11
+Six new **platform** codes (ADR-0021 §13); restaurant codes are unchanged, and `reports.*`, `feedback.*` and
+`audit_logs.view` now guard real screens. The production seeder (`AccessCatalogSeeder`) syncs the role sets.
+
+| Platform code | Owner | Administrator | Support | Guards |
+|---|---|---|---|---|
+| `platform.analytics.view` | ✓ | ✓ | – | platform **Analytics** and the dashboard figures |
+| `platform.announcements.manage` | ✓ | ✓ | – | **Announcements** (create, edit, publish, archive) |
+| `platform.support.view` | ✓ | ✓ | ✓ | **Support** list and tickets (each opening audited in the restaurant) |
+| `platform.support.manage` | ✓ | ✓ | ✓ | reply, assign, priority, status |
+| `platform.health.view` | ✓ | ✓ | ✓ | **Health** (scheduled tasks, backlog, failed jobs) |
+| `platform.jobs.manage` | ✓ | – | – | retry or delete a failed job (audited) |
+| `platform.audit.view` (Phase 02) | ✓ | ✓ | ✓ | platform **Audit log** |
+| `platform.settings.manage` (Phase 01) | ✓ | – | – | **E-mail templates** |
+
+| Restaurant action | Requirement |
+|---|---|
+| dashboard figures, **Reports** | `reports.view`; plan: last 90 days, more with `analytics.advanced`; branch-limited staff see their branches |
+| branch comparison, staff activity, several branches, periods older than 90 days | `reports.view` and the plan feature `analytics.advanced` |
+| export CSV/Excel/PDF, download a queued export | `reports.export` and the plan feature `reports.export`; download by the requester only |
+| subscription history report | `reports.view` (export: `reports.export`) and `subscription.view` |
+| **Feedback** inbox, open feedback | `feedback.view`, within branch scope |
+| reply, hide, restore, archive feedback | `feedback.respond`, within branch scope; audited |
+| review links, new-feedback e-mail switch | `settings.manage` |
+| **Support**: read tickets | any active member (`dashboard.view`) |
+| **Support**: open a ticket, reply | owner or `settings.manage` |
+| **Audit log** | `audit_logs.view` (own restaurant only) |
+| leave feedback on the portal | anyone; signed form token, same-site Origin, `throttle:feedback` |
+
+System roles: Owner and Manager have `reports.view`, `reports.export`, `feedback.view`, `feedback.respond` and
+`audit_logs.view`; Branch Manager `reports.view`, `feedback.view`, `feedback.respond`; Marketing Manager
+`reports.view`; Analyst `reports.view`, `reports.export`, `feedback.view`; Read Only `reports.view` and
+`feedback.view`.
+
 ## Conventions for later phases
 - Check on **every** controller action, Livewire action and API endpoint, not only in navigation.
 - Use `tenant.permission:<code>` on routes and `tenant.branch` on routes with a branch parameter; pass the branch to
@@ -231,4 +265,4 @@ System roles: Owner and Manager have all `loyalty.*` codes. Branch Manager and C
   and registers a counter (`registerCounter`); plan-gated features use `feature:<code>` and `enabled()`.
 
 ## Pending
-Owner MFA — Phase 12. Audit log viewer (`audit_logs.view`, `platform.audit.view`) — later phase.
+Owner MFA — Phase 12.
