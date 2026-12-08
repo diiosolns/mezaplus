@@ -32,5 +32,7 @@ return [
         // Phase 06 (ADR-0016): menu item photos (up to 4 per item) and one image per category.
         'menu_item' => ['min_width' => 400, 'min_height' => 300, 'max_width' => 1200, 'max_height' => 1200],
         'category' => ['min_width' => 400, 'min_height' => 300, 'max_width' => 1200, 'max_height' => 1200],
+        // Phase 08 (ADR-0018): one banner per offer, shown on the public offer pages.
+        'campaign_banner' => ['min_width' => 800, 'min_height' => 300, 'max_width' => 1600, 'max_height' => 900],
     ],
 ];

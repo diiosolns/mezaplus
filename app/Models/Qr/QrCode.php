@@ -4,6 +4,7 @@ namespace App\Models\Qr;
 
 use App\Enums\Qr\QrCodeStatus;
 use App\Enums\Qr\QrCodeType;
+use App\Models\Campaign\Campaign;
 use App\Models\Concerns\BelongsToTenant;
 use App\Models\Concerns\HasPublicId;
 use App\Models\Restaurant\RestaurantTable;
@@ -76,6 +77,12 @@ class QrCode extends Model
     public function table(): BelongsTo
     {
         return $this->belongsTo(RestaurantTable::class, 'table_id');
+    }
+
+    /** @return BelongsTo<Campaign, $this> */
+    public function campaign(): BelongsTo
+    {
+        return $this->belongsTo(Campaign::class);
     }
 
     /** @return HasMany<QrScanEvent, $this> */
