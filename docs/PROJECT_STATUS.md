@@ -12,11 +12,11 @@
 | 08 | Promotional campaigns, coupons and redemption | `phase/08-campaigns` | **Merged** — PR [#8](https://github.com/diiosolns/mezaplus/pull/8), merge `f016b73` |
 | 09 | Customer identity, verification and verified visits | `phase/09-customers` | **Merged** — PR [#10](https://github.com/diiosolns/mezaplus/pull/10), merge `86dca48` |
 | 10 | Points, visit stamps and rewards | `phase/10-loyalty` | **Merged** — PR [#12](https://github.com/diiosolns/mezaplus/pull/12), merge `6ed61cf` |
-| 11 | Analytics, feedback and platform operations | `phase/11-analytics` | **Ready for review — not merged** (records: docs/phases/11/) |
+| 11 | Analytics, feedback and platform operations | `phase/11-analytics` | **Merged** — PR [#13](https://github.com/diiosolns/mezaplus/pull/13), merge `2ab348e` |
 | 12 | QA, security, deployment, pilot | — | Not started (prerequisites: docs/phases/11/handover.md) |
 
-Latest merge: `main` @ `6ed61cf` (Phase 10, PR #12). Phase 11 is on `phase/11-analytics`, based on `6ed61cf`,
-awaiting review; it has not been pushed or merged.
+Latest merge: `main` @ `2ab348e` (Phase 11, PR #13, merged 2026-12-08 with CI green on MySQL 8.0 and MariaDB 10.11).
+Phase 12 has not been started; its prerequisites and the owner decisions it needs are in docs/phases/11/handover.md.
 
 Merge metadata (PR URL, merge SHA) is recorded after the owner approves and the merge is verified on `origin/main`.
 
@@ -55,9 +55,8 @@ Merge metadata (PR URL, merge SHA) is recorded after the owner approves and the 
   managers within 7 days, expiry by job and on every use, restricted plans still redeem issued vouchers, all-branch
   scope for campaign management, no rewards for reviews, offer QR codes, banners, engagement events, schema
   deviations).
-- Housekeeping: delete the merged remote branches `phase/01-foundation`, `phase/02-tenancy`, `phase/03-access`, `phase/04-billing`, `phase/05-restaurant-setup`, `phase/06-digital-menu`, `phase/07-qr-portal`, `phase/08-campaigns`, `phase/09-customers` and `phase/10-loyalty` (and the docs branch
-  `docs/phase-08-merged`) in
-  the GitHub UI (the session's GitHub proxy refuses branch deletion).
+- Housekeeping: delete the merged remote branches `phase/01-foundation`, `phase/02-tenancy`, `phase/03-access`, `phase/04-billing`, `phase/05-restaurant-setup`, `phase/06-digital-menu`, `phase/07-qr-portal`, `phase/08-campaigns`, `phase/09-customers`, `phase/10-loyalty` and `phase/11-analytics` (and the docs branches `docs/phase-08-merged` and, once merged, `docs/phase-11-merged`)
+  in the GitHub UI (the session's GitHub proxy refuses branch deletion).
 - Open: final pricing (the seeded TZS 20,000 / 50,000 / 100,000 monthly prices are SRS proposals, not validated).
 - Open: VAT/TRA — `BILLING_TAX_RATE` is 0; registration status, rate and invoice wording need the owner's
   confirmation.

@@ -2,7 +2,7 @@
 
 - **Base:** `main` @ `6ed61cf` (Phase 10 merged, PR #12)
 - **Branch:** `phase/11-analytics` (head SHA reported at Gate A and in the PR)
-- **Status:** ready for review, not pushed, not merged.
+- **Status:** merged — PR [#13](https://github.com/diiosolns/mezaplus/pull/13), head `16f61cf`, merge `2ab348e` (2026-12-08).
 
 ## Completed
 - **Analytics:** a metric catalogue with definitions, denominators and cohort windows; daily figures per restaurant,
