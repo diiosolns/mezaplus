@@ -2,7 +2,7 @@
 
 All notable changes are recorded here. Versions follow the phase delivery plan (SRS §15).
 
-## [Unreleased] — Phase 08: Promotional campaigns, coupons and redemption
+## Phase 08: Promotional campaigns, coupons and redemption — merged 2026-12-08 (`f016b73`)
 
 ### Added
 - Campaigns (ADR-0018): rewards *percentage* (with an optional cap), *amount off*, *free item* and *buy one get one*;
