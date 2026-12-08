@@ -34,5 +34,6 @@ return [
         'category' => ['min_width' => 400, 'min_height' => 300, 'max_width' => 1200, 'max_height' => 1200],
         // Phase 08 (ADR-0018): one banner per offer, shown on the public offer pages.
         'campaign_banner' => ['min_width' => 800, 'min_height' => 300, 'max_width' => 1600, 'max_height' => 900],
+        'loyalty_reward' => ['min_width' => 400, 'min_height' => 300, 'max_width' => 1200, 'max_height' => 900],
     ],
 ];

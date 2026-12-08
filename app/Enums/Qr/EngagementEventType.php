@@ -6,7 +6,7 @@ namespace App\Enums\Qr;
  * SRS §07.5 engagement_events.event_type (ADR-0017). A scan is recorded in qr_scan_events
  * and also as a qr_scan engagement event; a visit starts with a new visitor or after 30
  * minutes without activity. Search words are never recorded. Phase 08 adds offer views,
- * coupon claims and redemptions.
+ * coupon claims and redemptions; Phase 10 loyalty earnings and reward claims and redemptions.
  */
 enum EngagementEventType: string
 {
@@ -18,4 +18,8 @@ enum EngagementEventType: string
     case OfferView = 'offer_view';
     case CouponClaim = 'coupon_claim';
     case CouponRedeem = 'coupon_redeem';
+    // Phase 10 (ADR-0020)
+    case LoyaltyEarn = 'loyalty_earn';
+    case RewardClaim = 'reward_claim';
+    case RewardRedeem = 'reward_redeem';
 }
