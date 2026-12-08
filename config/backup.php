@@ -19,7 +19,7 @@ return [
 
     // Daily backups kept for this many days; the newest `keep_min` are never deleted.
     'keep_days' => (int) env('BACKUP_KEEP_DAYS', 14),
-    'keep_min' => 3,
+    'keep_min' => (int) env('BACKUP_KEEP_MIN', 3),
 
     // Tables saved without their rows (temporary data that must not be restored).
     'structure_only' => ['sessions', 'cache', 'cache_locks', 'jobs', 'job_batches'],

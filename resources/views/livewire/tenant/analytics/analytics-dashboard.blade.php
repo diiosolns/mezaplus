@@ -155,9 +155,9 @@
         {{-- Report tables and exports. --}}
         <div class="card">
             <div class="card-header">
-                <ul class="nav nav-tabs card-header-tabs flex-wrap" role="tablist">
+                <ul class="nav nav-tabs card-header-tabs flex-wrap" aria-label="{{ __('Reports') }}">
                     @foreach ($reports as $key)
-                        <li class="nav-item"><button type="button" class="nav-link @if ($reportKey === $key) active @endif" wire:click="$set('report', '{{ $key }}')" @if ($reportKey === $key) aria-current="page" @endif>{{ \App\Services\Analytics\ReportTables::label($key) }}</button></li>
+                        <li class="nav-item"><button type="button" class="nav-link @if ($reportKey === $key) active @endif" wire:click="$set('report', '{{ $key }}')" aria-pressed="{{ $reportKey === $key ? 'true' : 'false' }}">{{ \App\Services\Analytics\ReportTables::label($key) }}</button></li>
                     @endforeach
                 </ul>
             </div>
@@ -180,9 +180,9 @@
                 @endif
                 @if ($staffNote && $reportKey === 'staff')<span class="small text-secondary">{{ __('Loyalty adjustments and audited actions are shown to staff who see every branch.') }}</span>@endif
             </div>
-            <div class="table-responsive" style="max-height: 32rem">
+            <div class="table-responsive" style="max-height: 32rem" tabindex="0" role="region" aria-label="{{ \App\Services\Analytics\ReportTables::label($reportKey) }}">
                 <table class="table table-sm card-table table-vcenter">
-                    <thead class="sticky-top bg-body"><tr>@foreach ($table['headings'] as $i => $heading)<th @class(['text-end' => $i > 0])>{{ $heading }}</th>@endforeach</tr></thead>
+                    <thead class="sticky-top bg-surface"><tr>@foreach ($table['headings'] as $i => $heading)<th @class(['text-end' => $i > 0])>{{ $heading }}</th>@endforeach</tr></thead>
                     <tbody>
                         @forelse (array_slice($table['rows'], 0, 200) as $row)
                             <tr>@foreach ($row as $i => $cell)<td @class(['text-end' => $i > 0, 'text-nowrap' => $i === 0])>{{ $cell }}</td>@endforeach</tr>

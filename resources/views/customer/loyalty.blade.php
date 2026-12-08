@@ -68,7 +68,7 @@
                         <div class="small">{{ $reward->valueSummary() }}</div>
                         @if ($reward->description)<div class="small text-secondary">{{ $reward->description }}</div>@endif
                     </div>
-                    <span class="badge bg-brand-lt text-nowrap">{{ $unit->format($reward->required_units) }}</span>
+                    <span class="badge bg-primary-lt text-nowrap">{{ $unit->format($reward->required_units) }}</span>
                 </div>
                 @if ($left === 0)
                     <p class="small text-secondary mt-2 mb-0">{{ __('This reward has run out.') }}</p>
