@@ -160,6 +160,26 @@ branch: a branch or table code belongs to its branch; a restaurant-wide code nee
 System roles: Owner and Manager have all `qr_codes.*`; Marketing Manager has all `qr_codes.*`; Branch Manager and
 Read Only have `qr_codes.view`; Waiter, Cashier, Menu Manager and Analyst have none.
 
+## Enforced in Phase 08
+No new permission codes (ADR-0018); the existing `campaigns.*` and `coupons.*` codes now guard real screens.
+
+| Action | Requirement |
+|---|---|
+| `/campaigns` list and campaign page | `campaigns.view` (any branch scope); plan feature `campaigns.enabled` |
+| create (`CampaignBuilder`), edit, archive, banner | `campaigns.create` / `campaigns.update` **and all-branch scope** (`CampaignPolicy`); the Livewire component re-checks on save |
+| publish | `campaigns.publish` and all-branch scope; plan limit `campaigns.limit` (scheduled, active and paused campaigns) |
+| pause, resume, end | `campaigns.pause` and all-branch scope (resume re-checks the plan limit) |
+| `/coupons` (Vouchers screen) | `coupons.view`; lists only the member's branches; needs `coupons.enabled`, or a restricted subscription with `redeem_issued_vouchers` |
+| validate a voucher | `coupons.validate` at a branch that is in the member's branches **and** the campaign's branches |
+| redeem a voucher | `coupons.redeem`, same branch rule |
+| reverse a redemption | `coupons.reverse` for the redemption's branch; reason required; within 7 days |
+| offer QR codes | `qr_codes.create` (restaurant-wide code: all-branch scope) and a campaign that has not ended |
+
+System roles: Owner and Manager have everything above (Manager: not the subscription). Marketing Manager has all
+`campaigns.*` but no `coupons.*`. Branch Manager has `campaigns.view` and `coupons.view/validate/redeem`. Cashier has
+`coupons.view/validate/redeem`. Waiter has `coupons.view/validate` (validate only, cannot redeem). Menu Manager and
+Analyst have none; Read Only has `campaigns.view` and `coupons.view`.
+
 ## Conventions for later phases
 - Check on **every** controller action, Livewire action and API endpoint, not only in navigation.
 - Use `tenant.permission:<code>` on routes and `tenant.branch` on routes with a branch parameter; pass the branch to

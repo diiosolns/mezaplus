@@ -3,6 +3,8 @@
 use App\Http\Controllers\Tenant\BranchController;
 use App\Http\Controllers\Tenant\BranchHoursController;
 use App\Http\Controllers\Tenant\BrandingController;
+use App\Http\Controllers\Tenant\Campaign\CampaignController;
+use App\Http\Controllers\Tenant\Campaign\CouponController;
 use App\Http\Controllers\Tenant\DashboardController;
 use App\Http\Controllers\Tenant\EmployeeController;
 use App\Http\Controllers\Tenant\MediaController;
@@ -60,6 +62,14 @@ Route::middleware('tenant.active')->group(function (): void {
     // Restaurant images (ADR-0015): private files, served only to members of this
     // restaurant; another restaurant's image is not found (404).
     Route::get('/media/{media}', [MediaController::class, 'show'])->name('media.show');
+
+    // Vouchers (SRS §09.2, ADR-0018 §9–14). Outside subscription.active on purpose: vouchers
+    // already issued are honoured while the subscription is restricted (ADR-0014). Branch scope
+    // and plan checks are in CouponRedemptionService; checks are rate limited per member.
+    Route::get('/coupons', [CouponController::class, 'index'])->middleware('tenant.permission:coupons.view')->name('coupons.index');
+    Route::post('/coupons/validate', [CouponController::class, 'validateCode'])->middleware(['tenant.permission:coupons.validate', 'throttle:coupon-check'])->name('coupons.validate');
+    Route::post('/coupons/redeem', [CouponController::class, 'redeem'])->middleware(['tenant.permission:coupons.redeem', 'throttle:coupon-check'])->name('coupons.redeem');
+    Route::post('/coupons/redemptions/{redemption}/reverse', [CouponController::class, 'reverse'])->middleware('tenant.permission:coupons.reverse')->name('coupons.reverse');
 });
 
 Route::middleware(['tenant.active', 'subscription.active'])->group(function (): void {
@@ -156,5 +166,20 @@ Route::middleware(['tenant.active', 'subscription.active'])->group(function (): 
     Route::get('/qr-codes/{qr}/edit', [QrCodeController::class, 'edit'])->middleware('tenant.permission:qr_codes.update')->name('qr-codes.edit');
     Route::get('/qr-codes/{qr}/download', [QrCodeController::class, 'download'])->middleware(['tenant.permission:qr_codes.download', 'throttle:downloads'])->name('qr-codes.download');
     Route::patch('/qr-codes/{qr}/status', [QrCodeController::class, 'status'])->middleware('tenant.permission:qr_codes.deactivate')->name('qr-codes.status');
+    // Campaigns (SRS §09.2, ADR-0018). Managing needs all-branch scope (CampaignPolicy).
+    Route::middleware('feature:campaigns.enabled')->group(function (): void {
+        Route::get('/campaigns', [CampaignController::class, 'index'])->middleware('tenant.permission:campaigns.view')->name('campaigns.index');
+        Route::get('/campaigns/create', [CampaignController::class, 'create'])->middleware('tenant.permission:campaigns.create')->name('campaigns.create');
+        Route::get('/campaigns/{campaign}', [CampaignController::class, 'show'])->middleware('tenant.permission:campaigns.view')->name('campaigns.show');
+        Route::get('/campaigns/{campaign}/edit', [CampaignController::class, 'edit'])->middleware('tenant.permission:campaigns.update')->name('campaigns.edit');
+        Route::post('/campaigns/{campaign}/publish', [CampaignController::class, 'publish'])->middleware('tenant.permission:campaigns.publish')->name('campaigns.publish');
+        Route::post('/campaigns/{campaign}/pause', [CampaignController::class, 'pause'])->middleware('tenant.permission:campaigns.pause')->name('campaigns.pause');
+        Route::post('/campaigns/{campaign}/resume', [CampaignController::class, 'resume'])->middleware('tenant.permission:campaigns.pause')->name('campaigns.resume');
+        Route::post('/campaigns/{campaign}/end', [CampaignController::class, 'end'])->middleware('tenant.permission:campaigns.pause')->name('campaigns.end');
+        Route::post('/campaigns/{campaign}/archive', [CampaignController::class, 'archive'])->middleware('tenant.permission:campaigns.update')->name('campaigns.archive');
+        Route::post('/campaigns/{campaign}/banner', [CampaignController::class, 'storeBanner'])->middleware(['tenant.permission:campaigns.update', 'throttle:uploads'])->name('campaigns.banner.store');
+        Route::delete('/campaigns/{campaign}/banner', [CampaignController::class, 'destroyBanner'])->middleware('tenant.permission:campaigns.update')->name('campaigns.banner.destroy');
+    });
+
     Route::get('/branches/{branch}/qr-sheet', [QrCodeController::class, 'sheet'])->middleware(['tenant.permission:qr_codes.download', 'tenant.branch', 'throttle:downloads'])->name('qr-codes.sheet');
 });

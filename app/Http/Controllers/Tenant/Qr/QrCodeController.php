@@ -48,7 +48,7 @@ class QrCodeController extends Controller
         $since = now()->subDays(30);
 
         $codes = QrCode::query()
-            ->with(['branch', 'table'])
+            ->with(['branch', 'table', 'campaign'])
             ->withCount(['scans', 'scans as recent_scans_count' => fn ($q) => $q->where('scanned_at', '>=', $since)])
             ->when($branchIds !== null, fn ($q) => $q->whereIn('branch_id', $branchIds ?: [0]))
             ->when($filters['status'] !== '', fn ($q) => $q->where('status', $filters['status']))

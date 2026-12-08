@@ -71,6 +71,14 @@ Plans, prices and plan features are runtime data, edited at **/platform/plans** 
   language cookie `mezaplus_lang`. QR design limits are code constants: quiet zone 4 modules, logo ≤ 22% of the
   width (error correction H), colour contrast ≥ 4.5:1, label ≤ 40 characters, PNG 512/1024/2048 px, PDF A6/A5 and
   an A4 sheet of 6.
+- `config/campaigns.php` (Phase 08, ADR-0018): claim form token lifetime 15 minutes, claims per minute per IP
+  (`CAMPAIGN_CLAIMS_PER_MINUTE`, default 10), voucher checks per minute per staff member
+  (`CAMPAIGN_CHECKS_PER_MINUTE`, default 30), reversal window 7 days, portal cookies `mezaplus_claim` (claim nonce)
+  and `mezaplus_vouchers` (this browser's vouchers, at most 10). Builder limits are code constants: voucher validity
+  15 minutes to 90 days, priority 0–100, title ≤ 120 and name ≤ 80 characters, terms ≤ 2,000.
+  `config/media.php` adds `campaign_banner` (min 800×300, stored within 1600×900).
+- **`APP_KEY` protects voucher codes:** codes are stored as an HMAC with `APP_KEY` plus an encrypted copy. Rotating the
+  key makes every issued voucher impossible to find or show; do not rotate it while vouchers are outstanding.
 - `APP_URL` is the address printed in QR codes (`/q/{token}`). Changing it later does not change printed codes;
   codes printed with a temporary host keep pointing there.
 - `throttle:uploads`: 20 image uploads a minute per user; `throttle:downloads`: 30 QR downloads a minute per user
@@ -79,6 +87,7 @@ Plans, prices and plan features are runtime data, edited at **/platform/plans** 
 - `config/features.php`: the SRS §11.3 feature catalogue (codes are fixed) and the proposed plans seeded once.
 - `config/billing.php`: the `BILLING_*` values above, the reminder days (`[7, 3, 1]`) and the restricted-state policy
   (`restricted.public_menu_during_grace` true, `restricted.public_menu_when_restricted` false,
-  `restricted.redeem_issued_vouchers` true; applied by Phases 07, 08 and 10).
+  `restricted.redeem_issued_vouchers` true; applied by Phases 07, 08 and 10 — since Phase 08 it keeps the Vouchers
+  screen and the holder's voucher page working while restricted).
 - `config/navigation.php`: workspace navigation items with required abilities.
 - `config/livewire.php`: class-based components, brand progress-bar colour.

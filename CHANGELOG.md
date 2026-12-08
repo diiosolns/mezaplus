@@ -2,7 +2,51 @@
 
 All notable changes are recorded here. Versions follow the phase delivery plan (SRS §15).
 
-## [Unreleased] — Phase 07: Dynamic QR codes and mobile customer portal
+## [Unreleased] — Phase 08: Promotional campaigns, coupons and redemption
+
+### Added
+- Campaigns (ADR-0018): rewards *percentage* (with an optional cap), *amount off*, *free item* and *buy one get one*;
+  occasions *standard*, *happy hour* (day-and-time windows) and *spend and save* (minimum spend); optional eligible
+  items or categories, minimum number of items, branches, dates in the restaurant timezone, voucher quota, redemption
+  limit, voucher validity, priority and stacking. Welcome, returning, birthday, exclusive and loyalty offers are shown
+  but disabled until Phases 09–10; random rewards are excluded. Rules are allowlisted data (`min_spend`,
+  `min_eligible_quantity`), enforced by the service and a CHECK constraint.
+- Lifecycle draft → scheduled/active → paused ↔ active → ended → archived, with `ProcessCampaignSchedulesJob` every
+  minute; settings lock once vouchers exist (texts, end date and a higher quota stay editable); plan limit
+  `campaigns.limit` on scheduled, active and paused campaigns, reserved under the restaurant lock. Audit `campaign.*`.
+- **Campaigns** screens and the Livewire `CampaignBuilder` (review and rating wording refused, live warning),
+  campaign page with what blocks publishing, counts, discounts given, banner upload, public link and offer QR codes.
+- Customer offers on the portal: `/r/{slug}/offers`, the offer page and the claim (signed single-use 15-minute token
+  bound to a nonce cookie, Origin check, 10 claims a minute per IP), a banner on every portal page when offers run,
+  the holder's private voucher page (`?t=` token stored only as a hash; `no-store`, `no-referrer`, `noindex`) and
+  "My vouchers" for this browser. One voucher per browser per offer as a convenience; the quota is the real limit.
+- Voucher codes: 10 Crockford base32 characters (`XXXXX-XXXXX`), stored as an HMAC hash plus an encrypted copy and the
+  last four characters; never logged.
+- **Vouchers** screen with the Livewire `CouponValidator` (check, then redeem with receipt number, purchase amount and
+  qualifying items; the server computes the discount), masked voucher list and recent redemptions; JSON endpoints
+  `POST /coupons/validate` and `/coupons/redeem` with idempotency keys; one non-stackable voucher per receipt; row
+  locks and a unique redemption per voucher; reversal by managers and owners within 7 days with a reason (voids the
+  voucher). Waiters can check but not redeem.
+- Expiry at the earlier of the validity and the campaign end, checked on every use and marked by `ExpireCouponsJob`
+  every 5 minutes. Pausing or ending keeps claimed vouchers usable until they expire.
+- Offer QR codes (`QrCodeType::Campaign`): open the offer while it runs, otherwise the menu.
+- Engagement events `offer_view`, `coupon_claim`, `coupon_redeem` (after-commit events `CouponClaimed`,
+  `CouponRedeemed`); campaign banners as public media while the campaign is scheduled or active.
+- 3 additive migrations (11 tables, FK `qr_codes_campaign_fk`); `config/campaigns.php`; rate limiters `offer-claim`
+  and `coupon-check`; navigation entries **Campaigns** and **Vouchers**; 249 Swahili strings.
+
+### Changed
+- Branches used by offers, vouchers or redemptions can no longer be deleted (deactivate them); an item that is the free
+  item of an offer can no longer be deleted (archive it).
+- The customer portal now has one POST route (the claim); `SecurityBoundaryTest` asserts the new route set.
+- While a restricted subscription hides the menu, the holder's voucher pages stay reachable and staff can still
+  validate and redeem issued vouchers.
+
+### Not included
+- Verified customers, per-customer limits and identity-based offers (Phase 09); loyalty offers (Phase 10); campaign
+  analytics dashboards (Phase 11). No messages are sent to customers.
+
+## Phase 07: Dynamic QR codes and mobile customer portal — merged 2026-12-07 (`0a04eb4`)
 
 ### Added
 - QR codes (ADR-0017): restaurant, branch and table codes with a permanent 20-character random token at `/q/{token}`;

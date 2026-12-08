@@ -45,6 +45,9 @@ Migrations are additive; never `migrate:fresh`/`reset` on real data.
 | 33 | `2026_12_11_100100_create_qr_codes_table` | `qr_codes`; unique index `restaurant_tables_branch_id_uq (tenant_id, branch_id, id)` |
 | 34 | `2026_12_11_100200_create_visitor_sessions_table` | `visitor_sessions` |
 | 35 | `2026_12_11_100300_create_tracking_events_tables` | `qr_scan_events`, `engagement_events` |
+| 36 | `2026_12_12_100100_create_campaigns_tables` | `campaigns`, `campaign_rewards`, `campaign_rules`, `campaign_branches`, `campaign_menu_items`, `campaign_categories`, `campaign_schedules`, `campaign_limits` |
+| 37 | `2026_12_12_100200_create_coupons_tables` | `coupons`, `coupon_redemptions`, `coupon_redemption_reversals` |
+| 38 | `2026_12_12_100300_add_campaign_foreign_key_to_qr_codes` | FK `qr_codes_campaign_fk` |
 
 Migration 1 replaces the Laravel skeleton's users migration before any deployment (no data existed).
 
@@ -496,10 +499,10 @@ All tenant-owned (T): `tenant_id` FK to `tenants` (restrict) and the `BelongsToT
 | id, tenant_id | | unique `qr_codes_tenant_id_uq (tenant_id, id)` (target of the scan events key) |
 | public_id | CHAR(26) | ULID for staff URLs; unique `qr_codes_public_id_uq` |
 | public_token | VARCHAR(32) `ascii_bin` | 20-character base62 random token in `/q/{token}`; **globally** unique `qr_codes_token_uq`, case-sensitive; never changed |
-| type | VARCHAR(20) | `restaurant`, `branch`, `table` (enabled); `campaign`, `loyalty`, `feedback` (reserved) |
+| type | VARCHAR(20) | `restaurant`, `branch`, `table`, `campaign` (since Phase 08) enabled; `loyalty`, `feedback` reserved |
 | branch_id | BIGINT NULL | composite FK `qr_codes_branch_fk (tenant_id, branch_id)` → `branches`, **restrict** |
 | table_id | BIGINT NULL | composite FK `qr_codes_table_fk (tenant_id, branch_id, table_id)` → `restaurant_tables (tenant_id, branch_id, id)`, **restrict** |
-| campaign_id | BIGINT NULL | no FK until `campaigns` exists (Phase 08) |
+| campaign_id | BIGINT NULL | composite FK `qr_codes_campaign_fk (tenant_id, campaign_id)` → `campaigns`, **restrict** (Phase 08) |
 | name | VARCHAR(80) | staff-facing name |
 | status | VARCHAR(20) default `active` | `active/inactive`; index `qr_codes_tenant_status_ix (tenant_id, status, type)` |
 | design_settings | JSON NULL | `foreground` (#rrggbb, ≥ 4.5:1 on white), `logo`, `label` (≤ 40), `caption` |
@@ -524,15 +527,98 @@ and time. No `created_at`/`updated_at`.
 
 ### engagement_events (SRS §07.5) — T
 `visitor_id` (FK, set null), `customer_id` NULL, `branch_id` (composite FK, cascade), `event_type` VARCHAR(30)
-(`visit`, `qr_scan`, `menu_view`, `item_view`), `subject_type` VARCHAR(30) NULL (`menu`, `menu_item`), `subject_id`,
+(`visit`, `qr_scan`, `menu_view`, `item_view`; since Phase 08 `offer_view`, `coupon_claim`, `coupon_redeem`),
+`subject_type` VARCHAR(30) NULL (`menu`, `menu_item`, `campaign`, `coupon`), `subject_id`,
 `occurred_at`. Indexes by type and time, subject, branch and time. No search words or other free text.
+
+## Phase 08 tables (campaigns and coupons — ADR-0018)
+
+All tenant-owned (T): `tenant_id` FK to `tenants` (restrict), composite `(tenant_id, …)` FKs to other tenant tables,
+and the `BelongsToTenant` scope. Money is DECIMAL(18,2). Campaigns are never deleted (they are archived); the
+companion tables cascade only if a campaign row were removed by hand.
+
+### campaigns (SRS §07.6) — T
+| Column | Type | Notes |
+|---|---|---|
+| id, tenant_id | | unique `campaigns_tenant_id_uq (tenant_id, id)` |
+| public_id | CHAR(26) | ULID used in URLs; unique |
+| name | VARCHAR(80) | internal name |
+| title | VARCHAR(120) | what customers see |
+| description, terms | TEXT NULL | `terms` is a deviation |
+| banner_id | BIGINT NULL | composite FK `campaigns_banner_fk` → `media_assets`, restrict |
+| offer_type | VARCHAR(20) | `standard`, `happy_hour`, `spending` enabled; `welcome`, `returning`, `birthday`, `exclusive`, `loyalty` reserved |
+| audience | VARCHAR(20) default `anyone` | deviation; `verified` reserved for Phase 09 |
+| priority | SMALLINT | 0–100, higher first |
+| starts_at, ends_at | TIMESTAMP NULL | UTC; both set when published |
+| status | VARCHAR(20) default `draft` | `draft/scheduled/active/paused/ended/archived` |
+| is_stackable | BOOLEAN | |
+| voucher_validity_minutes | INT default 1440 | deviation; 15–129,600 |
+| created_by | BIGINT NULL | FK `users`, null on delete (deviation) |
+| published_at, paused_at, ended_at, archived_at | TIMESTAMP NULL | deviation (lifecycle times) |
+
+CHECK `campaigns_values_chk` (status and audience values, `ends_at > starts_at`, validity range). Indexes
+`(tenant_id, status, starts_at)`, `(status, starts_at)`, `(status, ends_at)` (scheduler).
+
+### campaign_rewards (SRS §07.6) — T, one per campaign
+`reward_type` (`percentage/fixed/free_item/bogo`), `discount_value` DECIMAL NULL, `reward_item_id` (composite FK →
+`menu_items`, **restrict**), `quantity`, `max_discount_amount` DECIMAL NULL. CHECK `campaign_rewards_values_chk`: a
+percentage is 0 < value ≤ 100; a fixed amount has a value and no cap; a free item has an item and no value; BOGO has
+neither.
+
+### campaign_rules (SRS §07.6) — T
+`rule_type` VARCHAR(30), `operator` VARCHAR(10), `rule_value` VARCHAR(40); unique `(campaign_id, rule_type)`. CHECK
+`campaign_rules_allowlist_chk`: only `min_spend gte` and `min_eligible_quantity gte` (nothing executable is stored).
+
+### campaign_branches, campaign_menu_items, campaign_categories (SRS §07.6) — T
+Link rows with composite FKs; unique per campaign. Branches **restrict** (a branch with offers cannot be deleted);
+items and categories cascade (deleting an item or category removes it from offers).
+
+### campaign_schedules (SRS §07.6) — T
+`day_of_week` 1–7 (ISO), `starts_at`, `ends_at` TIME in the restaurant timezone. CHECK
+`campaign_schedules_window_chk` (`ends_at > starts_at`: no window crosses midnight).
+
+### campaign_limits (SRS §07.6) — T, one per campaign
+`max_claims` (required to publish), `max_redemptions` NULL, `per_customer_limit` NULL (unused until Phase 09),
+`claimed_count`, `redeemed_count` (changed only under the campaign and limits row locks). CHECK
+`campaign_limits_counts_chk`: counts never exceed their maxima, `redeemed_count ≤ claimed_count`.
+
+### coupons (SRS §07.6) — T
+| Column | Type | Notes |
+|---|---|---|
+| campaign_id | BIGINT | composite FK → `campaigns`, restrict |
+| customer_id | BIGINT NULL | no FK until Phase 09 |
+| visitor_id | BIGINT NULL | FK `visitor_sessions`, set null |
+| branch_id | BIGINT NULL | where it was claimed; composite FK → `branches`, restrict (deviation) |
+| public_id | CHAR(26) | ULID in the holder's link |
+| code_hash | CHAR(64) `ascii_bin` | HMAC-SHA256 of the code with `APP_KEY`; unique `(tenant_id, code_hash)` |
+| code_suffix | CHAR(4) | last 4 characters, for staff lists |
+| code_ciphertext | TEXT | encrypted code for the holder's page (deviation) |
+| access_token_hash | CHAR(64) | sha256 of the link token (deviation) |
+| status | VARCHAR(20) | `claimed/redeemed/expired/void` |
+| claimed_at, expires_at | TIMESTAMP | index `(status, expires_at)` for the expiry job |
+| redeemed_at, voided_at | TIMESTAMP NULL | deviation |
+
+CHECK `coupons_status_chk` (status values, `expires_at > claimed_at`, `redeemed_at` set exactly when redeemed). The
+plain code is not stored.
+
+### coupon_redemptions (SRS §07.6) — T
+`public_id` (deviation), `coupon_id` (**unique**: a voucher is redeemed at most once), `campaign_id` (deviation),
+`branch_id`, `customer_id` NULL, `redeemed_by` (FK `users`, set null), `purchase_amount`, `eligible_amount`
+(deviation), `discount_amount`, `receipt_reference` VARCHAR(40), `receipt_key` (normalised, deviation; index
+`(tenant_id, branch_id, receipt_key)` for the one-voucher-per-receipt check), `qualifying_items` JSON (public id,
+quantity, unit price; deviation), `idempotency_key` (unique per restaurant; deviation), `redeemed_at`, `reversed_at`
+(deviation). CHECK `coupon_redemptions_amounts_chk` (purchase > 0, eligible ≤ purchase, 0 < discount ≤ purchase).
+
+### coupon_redemption_reversals (SRS §07.6) — T
+`redemption_id` (unique, composite FK, restrict), `reason` VARCHAR(255), `reversed_by` (FK `users`, set null),
+`reversed_at`.
 
 ## Coordination with later phases (additive only)
 | Phase | Adds | References |
 |---|---|---|
-| 08 | `campaigns` and companions, `coupons` (with `visitor_id`), `coupon_redemptions`, reversals | FK `qr_codes.campaign_id` → `campaigns`; `coupons.visitor_id` → `visitor_sessions (tenant_id, id)` |
-| 09 | `customers`, consent, verification | FKs for `customer_id` on `visitor_sessions`, `qr_scan_events`, `engagement_events` |
+| 09 | `customers`, consent, verification | FKs for `customer_id` on `visitor_sessions`, `qr_scan_events`, `engagement_events`, `coupons`, `coupon_redemptions`; uses `campaigns.audience = verified` and `campaign_limits.per_customer_limit` |
+| 10 | loyalty programmes | `offer_type = loyalty`, loyalty QR codes |
 
 ## Pending (later phases)
 
-Campaigns, coupons, customers, loyalty, feedback and notification tables are **not created yet**.
+Customers, loyalty, feedback and notification tables are **not created yet**.

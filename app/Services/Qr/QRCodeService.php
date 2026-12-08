@@ -2,11 +2,13 @@
 
 namespace App\Services\Qr;
 
+use App\Enums\Campaign\CampaignStatus;
 use App\Enums\Qr\QrCodeStatus;
 use App\Enums\Qr\QrCodeType;
 use App\Enums\Restaurant\TableStatus;
 use App\Enums\Tenancy\BranchStatus;
 use App\Exceptions\Qr\QrRuleViolation;
+use App\Models\Campaign\Campaign;
 use App\Models\Qr\QrCode;
 use App\Models\Restaurant\RestaurantTable;
 use App\Models\Tenancy\Branch;
@@ -43,19 +45,19 @@ class QRCodeService
     ) {}
 
     /**
-     * @param  array{type?: mixed, name?: mixed, branch?: ?string, table?: ?string, design?: ?array<string, mixed>}  $data
-     *                                                                                                                      branch/table are public ids
+     * @param  array{type?: mixed, name?: mixed, branch?: ?string, table?: ?string, campaign?: ?string, design?: ?array<string, mixed>}  $data
+     *                                                                                                                                          branch/table/campaign are public ids
      */
     public function generate(array $data, User $actor): QrCode
     {
         $tenant = $this->context->tenantOrFail('create QR code');
-        [$type, $branch, $table] = $this->destination($data);
-        $name = $this->name($data['name'] ?? null, $type, $branch, $table);
+        [$type, $branch, $table, $campaign] = $this->destination($data);
+        $name = $this->name($data['name'] ?? null, $type, $branch, $table, $campaign);
         $design = QrDesign::fromInput($data['design'] ?? null);
 
         for ($attempt = 0; ; $attempt++) {
             try {
-                return DB::transaction(function () use ($tenant, $type, $branch, $table, $name, $design, $actor): QrCode {
+                return DB::transaction(function () use ($tenant, $type, $branch, $table, $campaign, $name, $design, $actor): QrCode {
                     $this->features->reserve($tenant, self::LIMIT);
 
                     $code = new QrCode;
@@ -64,13 +66,14 @@ class QRCodeService
                         'type' => $type,
                         'branch_id' => $branch?->id,
                         'table_id' => $table?->id,
+                        'campaign_id' => $campaign?->id,
                         'name' => $name,
                         'status' => QrCodeStatus::Active,
                         'design_settings' => $design->toArray(),
                         'created_by' => $actor->id,
                     ])->save();
 
-                    $this->audit->record('qr.created', $code, ['type' => $type->value, 'name' => $name, 'branch' => $branch?->public_id, 'table' => $table?->public_id], actor: $actor);
+                    $this->audit->record('qr.created', $code, ['type' => $type->value, 'name' => $name, 'branch' => $branch?->public_id, 'table' => $table?->public_id, 'campaign' => $campaign?->public_id], actor: $actor);
 
                     return $code;
                 });
@@ -226,7 +229,7 @@ class QRCodeService
 
     /**
      * @param  array<string, mixed>  $data
-     * @return array{0: QrCodeType, 1: ?Branch, 2: ?RestaurantTable}
+     * @return array{0: QrCodeType, 1: ?Branch, 2: ?RestaurantTable, 3: ?Campaign}
      */
     private function destination(array $data): array
     {
@@ -238,12 +241,31 @@ class QRCodeService
             throw new QrRuleViolation(__('This kind of QR code is not available yet.'), 'type');
         }
 
+        if ($type === QrCodeType::Campaign) {
+            // An offer code opens the offer while it runs, otherwise the menu (ADR-0018 §16).
+            if (! empty($data['branch']) || ! empty($data['table'])) {
+                throw new QrRuleViolation(__('An offer code cannot point at a branch or table.'), 'type');
+            }
+            $campaign = empty($data['campaign']) ? null : Campaign::query()->where('public_id', (string) $data['campaign'])->first();
+            if ($campaign === null) {
+                throw new QrRuleViolation(__('Choose an offer of this restaurant.'), 'campaign');
+            }
+            if (in_array($campaign->status, [CampaignStatus::Ended, CampaignStatus::Archived], true)) {
+                throw new QrRuleViolation(__('This offer has ended.'), 'campaign');
+            }
+
+            return [$type, null, null, $campaign];
+        }
+        if (! empty($data['campaign'])) {
+            throw new QrRuleViolation(__('Only an offer code can point at an offer.'), 'campaign');
+        }
+
         if (! $type->needsBranch()) {
             if (! empty($data['branch']) || ! empty($data['table'])) {
                 throw new QrRuleViolation(__('A whole-restaurant code cannot point at a branch or table.'), 'type');
             }
 
-            return [$type, null, null];
+            return [$type, null, null, null];
         }
 
         $branch = empty($data['branch']) ? null : Branch::query()->where('public_id', (string) $data['branch'])->first();
@@ -259,7 +281,7 @@ class QRCodeService
                 throw new QrRuleViolation(__('A branch code cannot point at a table.'), 'table');
             }
 
-            return [$type, $branch, null];
+            return [$type, $branch, null, null];
         }
 
         $table = empty($data['table']) ? null : RestaurantTable::query()
@@ -271,7 +293,7 @@ class QRCodeService
             throw new QrRuleViolation(__('This table is not active.'), 'table');
         }
 
-        return [$type, $branch, $table];
+        return [$type, $branch, $table, null];
     }
 
     private function assertDestinationUsable(QrCode $code): void
@@ -282,9 +304,12 @@ class QRCodeService
         if ($code->table_id !== null && RestaurantTable::query()->whereKey($code->table_id)->value('status') !== TableStatus::Active) {
             throw new QrRuleViolation(__('Activate the table before this QR code.'), 'status');
         }
+        if ($code->campaign_id !== null && in_array(Campaign::query()->whereKey($code->campaign_id)->value('status'), [CampaignStatus::Ended, CampaignStatus::Archived], true)) {
+            throw new QrRuleViolation(__('This offer has ended.'), 'status');
+        }
     }
 
-    private function name(mixed $name, QrCodeType $type, ?Branch $branch, ?RestaurantTable $table): string
+    private function name(mixed $name, QrCodeType $type, ?Branch $branch, ?RestaurantTable $table, ?Campaign $campaign = null): string
     {
         if (is_string($name) && trim($name) !== '') {
             return $this->cleanName($name);
@@ -293,6 +318,7 @@ class QRCodeService
         return match ($type) {
             QrCodeType::Table => mb_substr($branch?->name.' · '.__('Table :number', ['number' => $table?->table_number]), 0, 80),
             QrCodeType::Branch => mb_substr((string) $branch?->name, 0, 80),
+            QrCodeType::Campaign => mb_substr(__('Offer').' · '.$campaign?->name, 0, 80),
             default => __('Restaurant menu'),
         };
     }

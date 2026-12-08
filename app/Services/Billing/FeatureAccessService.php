@@ -3,6 +3,7 @@
 namespace App\Services\Billing;
 
 use App\Enums\Billing\SubscriptionStatus;
+use App\Enums\Campaign\CampaignStatus;
 use App\Enums\Menu\MenuItemStatus;
 use App\Enums\Qr\QrCodeStatus;
 use App\Enums\Tenancy\BranchStatus;
@@ -10,6 +11,7 @@ use App\Enums\Tenancy\MembershipStatus;
 use App\Exceptions\Billing\QuotaExceeded;
 use App\Exceptions\Billing\SubscriptionRestricted;
 use App\Models\Billing\PlanFeature;
+use App\Models\Campaign\Campaign;
 use App\Models\Menu\MenuItem;
 use App\Models\Qr\QrCode;
 use App\Models\Tenancy\Branch;
@@ -56,6 +58,10 @@ class FeatureAccessService
         // Active QR codes (Phase 07, ADR-0017); deactivated codes free a place.
         $this->registerCounter('qr_codes.limit', fn (Tenant $t): int => QrCode::acrossTenants()
             ->where('tenant_id', $t->id)->where('status', QrCodeStatus::Active->value)->count());
+
+        // Scheduled, active and paused campaigns (Phase 08, ADR-0018 §4); ended ones free a place.
+        $this->registerCounter('campaigns.limit', fn (Tenant $t): int => Campaign::acrossTenants()
+            ->where('tenant_id', $t->id)->whereIn('status', CampaignStatus::countedValues())->count());
     }
 
     /** @param  Closure(Tenant): int  $counter  current usage of a *.limit feature */

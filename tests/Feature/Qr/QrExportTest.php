@@ -50,10 +50,10 @@ class QrExportTest extends TestCase
     }
 
     /** @return list<string> rendered PNG pages */
-    private function rasterisePdf(string $pdf): array
+    private function rasterisePdf(string $pdf, int $dpi = 150): array
     {
         file_put_contents($this->dir.'/in.pdf', $pdf);
-        exec('pdftoppm -r 150 -png '.escapeshellarg($this->dir.'/in.pdf').' '.escapeshellarg($this->dir.'/page'), $out, $code);
+        exec('pdftoppm -r '.$dpi.' -png '.escapeshellarg($this->dir.'/in.pdf').' '.escapeshellarg($this->dir.'/page'), $out, $code);
         $this->assertSame(0, $code, 'pdftoppm failed');
         $pages = glob($this->dir.'/page*.png') ?: [];
         sort($pages, SORT_NATURAL);
@@ -125,7 +125,8 @@ class QrExportTest extends TestCase
 
         $pdf = $this->actingAs($r->owner)->get($this->tenantUrl($r->tenant, 'branches/'.$r->branch->public_id.'/qr-sheet'))
             ->assertOk()->assertHeader('Content-Type', 'application/pdf')->getContent();
-        $pages = $this->rasterisePdf($pdf);
+        // 300 dpi: at 150 dpi a cropped cell is small enough that the decoder occasionally fails on some tokens.
+        $pages = $this->rasterisePdf($pdf, 300);
         $this->assertCount(1, $pages, 'six active codes fit one A4 page');
 
         // Crop each of the 2 x 3 cells and decode it: every active table, in natural order.

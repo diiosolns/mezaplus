@@ -186,6 +186,10 @@ class MenuItemService
             if ($locked->status !== MenuItemStatus::Archived) {
                 throw new MenuRuleViolation(__('Archive the item before deleting it.'), 'item');
             }
+            // A free-item offer names it (Phase 08, ADR-0018); eligible-item links are removed with it.
+            if (DB::table('campaign_rewards')->where('reward_item_id', $locked->id)->exists()) {
+                throw new MenuRuleViolation(__('This item is the free item of an offer. Keep it archived instead of deleting it.'), 'item');
+            }
             $mediaIds = MenuItemImage::query()->where('menu_item_id', $locked->id)->pluck('media_id')->all();
             $this->audit->record('menu.item_deleted', $locked, ['name' => $locked->name], actor: $actor);
             MenuItemImage::query()->where('menu_item_id', $locked->id)->delete();

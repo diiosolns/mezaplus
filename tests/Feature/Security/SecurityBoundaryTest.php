@@ -31,18 +31,22 @@ class SecurityBoundaryTest extends TestCase
     {
         $routes = collect(Route::getRoutes()->getRoutes())->filter(fn ($r) => str_starts_with((string) $r->getName(), 'customer.'));
 
-        // Phase 07 (ADR-0017): the public portal is read-only, sessionless and rate limited.
+        // Phase 07 (ADR-0017): the public portal is sessionless and rate limited. Phase 08
+        // (ADR-0018 §8): the offer claim is its only POST, with its own stricter limiter.
         $this->assertEqualsCanonicalizing(
-            ['customer.qr', 'customer.restaurant', 'customer.menus', 'customer.menu', 'customer.item', 'customer.media'],
+            ['customer.qr', 'customer.restaurant', 'customer.menus', 'customer.menu', 'customer.item', 'customer.media',
+                'customer.offers', 'customer.offers.show', 'customer.offers.claim', 'customer.voucher', 'customer.vouchers'],
             $routes->map->getName()->values()->all(),
         );
         foreach ($routes as $route) {
-            $this->assertSame(['GET', 'HEAD'], $route->methods(), $route->getName());
+            $expected = $route->getName() === 'customer.offers.claim' ? ['POST'] : ['GET', 'HEAD'];
+            $this->assertSame($expected, $route->methods(), $route->getName());
             $middleware = $route->gatherMiddleware();
             $this->assertContains('portal', $middleware, $route->getName());
             $this->assertNotContains('web', $middleware, $route->getName());
             $this->assertTrue(collect($middleware)->contains(fn ($m) => str_starts_with((string) $m, 'throttle:')), $route->getName().' is not rate limited');
         }
+        $this->assertContains('throttle:offer-claim', Route::getRoutes()->getByName('customer.offers.claim')->gatherMiddleware());
 
         $this->get('/app/any-restaurant/dashboard')->assertRedirect(route('login'));
         $this->get('/r/any-restaurant')->assertNotFound();

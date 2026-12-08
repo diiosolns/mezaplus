@@ -9,6 +9,7 @@ use App\Models\Menu\Menu;
 use App\Models\Menu\MenuItem;
 use App\Models\Tenancy\Branch;
 use App\Models\Tenancy\Tenant;
+use App\Services\Campaign\CampaignSelectionService;
 use App\Services\Menu\MenuAvailabilityService;
 use App\Services\Qr\PublicPortal;
 use App\Services\Qr\ScanTrackingService;
@@ -29,19 +30,19 @@ use Symfony\Component\HttpFoundation\Response;
  */
 class PortalController extends Controller
 {
-    private PublicPortal $portal;
+    protected PublicPortal $portal;
 
-    private MenuAvailabilityService $availability;
+    protected MenuAvailabilityService $availability;
 
-    private BrandingService $branding;
+    protected BrandingService $branding;
 
-    private ScanTrackingService $tracking;
+    protected ScanTrackingService $tracking;
 
     /**
      * Services are resolved per request, not in the constructor: the router keeps controller
      * instances, and these depend on the request-scoped TenantContext.
      */
-    private function boot(): void
+    protected function boot(): void
     {
         $this->portal = app(PublicPortal::class);
         $this->availability = app(MenuAvailabilityService::class);
@@ -114,7 +115,11 @@ class PortalController extends Controller
      *
      * @param  Closure(Tenant, ?Branch, string): Response  $render
      */
-    private function page(Request $request, string $slug, Closure $render): Response
+    /**
+     * $whileHidden: the page stays reachable when the public menu is hidden by the subscription
+     * (a voucher already issued remains redeemable, ADR-0018 §13).
+     */
+    protected function page(Request $request, string $slug, Closure $render, bool $whileHidden = false): Response
     {
         $this->boot();
         $tenant = $this->portal->tenant($slug);
@@ -123,7 +128,7 @@ class PortalController extends Controller
         }
 
         $locale = $this->portal->locale($request, $tenant);
-        if (! $this->portal->visible($tenant)) {
+        if (! $whileHidden && ! $this->portal->visible($tenant)) {
             return $this->unavailable(503, $tenant);
         }
 
@@ -169,7 +174,7 @@ class PortalController extends Controller
     }
 
     /** @param  array<string, mixed>  $data */
-    private function view(string $view, Tenant $tenant, ?Branch $branch, string $locale, array $data): Response
+    protected function view(string $view, Tenant $tenant, ?Branch $branch, string $locale, array $data): Response
     {
         return response()->view($view, $data + [
             'tenant' => $tenant,
@@ -177,10 +182,12 @@ class PortalController extends Controller
             'locale' => $locale,
             'brand' => $this->branding->publicBranding(),
             'query' => PublicPortal::query($branch),
+            // Offers link in the header (Phase 08, ADR-0018); never breaks the page.
+            'offerCount' => $data['offerCount'] ?? rescue(fn (): int => app(CampaignSelectionService::class)->availableOffers($tenant, $branch, now())->count(), 0, report: false),
         ])->withHeaders(['Cache-Control' => 'private, no-cache', 'Vary' => 'Cookie']);
     }
 
-    private function unavailable(int $status, ?Tenant $tenant = null): Response
+    protected function unavailable(int $status, ?Tenant $tenant = null): Response
     {
         return response()->view('customer.unavailable', ['restaurant' => $tenant, 'status' => $status], $status)
             ->withHeaders(['X-Robots-Tag' => 'noindex, nofollow', 'Cache-Control' => 'no-store']);

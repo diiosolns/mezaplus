@@ -2,6 +2,7 @@
 
 namespace App\Livewire\Tenant\Qr;
 
+use App\Enums\Campaign\CampaignStatus;
 use App\Enums\Qr\QrCodeType;
 use App\Enums\Restaurant\TableStatus;
 use App\Enums\Tenancy\BranchStatus;
@@ -9,9 +10,11 @@ use App\Exceptions\Billing\QuotaExceeded;
 use App\Exceptions\Billing\SubscriptionRestricted;
 use App\Exceptions\Qr\QrRuleViolation;
 use App\Livewire\Concerns\TenantAware;
+use App\Models\Campaign\Campaign;
 use App\Models\Qr\QrCode;
 use App\Models\Restaurant\RestaurantTable;
 use App\Models\Tenancy\Branch;
+use App\Services\Billing\FeatureAccessService;
 use App\Services\Qr\QRCodeExportService;
 use App\Services\Qr\QRCodeService;
 use App\Services\Qr\QrDesign;
@@ -23,8 +26,8 @@ use Livewire\Attributes\Locked;
 use Livewire\Component;
 
 /**
- * SRS §10.3 QRCodeGenerator (ADR-0017): choose what the code opens (restaurant, branch or
- * table; later types are shown as "coming later"), name and design, with a live preview of
+ * SRS §10.3 QRCodeGenerator (ADR-0017, ADR-0018 §16): choose what the code opens (restaurant,
+ * branch, table or offer; later types are shown as "coming later"), name and design, with a live preview of
  * the printed code. The destination of an existing code is fixed; only name and design change.
  * Every action re-checks QrCodePolicy and goes through QRCodeService.
  */
@@ -43,6 +46,8 @@ class QRCodeGenerator extends Component
     public string $branch = '';
 
     public string $table = '';
+
+    public string $campaign = '';
 
     public string $name = '';
 
@@ -106,6 +111,7 @@ class QRCodeGenerator extends Component
                     'name' => $this->name,
                     'branch' => $type->needsBranch() ? $this->branch : null,
                     'table' => $type === QrCodeType::Table ? $this->table : null,
+                    'campaign' => $type === QrCodeType::Campaign ? $this->campaign : null,
                     'design' => $design,
                 ], auth()->user());
                 session()->flash('status', __('QR code created. Download it to print.'));
@@ -133,6 +139,7 @@ class QRCodeGenerator extends Component
 
         return view('livewire.tenant.qr.qr-code-generator', [
             'types' => QrCodeType::cases(),
+            'campaigns' => $this->campaigns(),
             'branches' => $branches,
             'tables' => $tables,
             'existing' => $this->codePublicId !== null ? $this->existing() : null,
@@ -166,9 +173,25 @@ class QRCodeGenerator extends Component
         return preg_replace('/^<\?xml[^>]*>\s*/', '', $exports->svg($code));
     }
 
+    /**
+     * Offers a code can open (ADR-0018 §16): not ended or archived, plan includes campaigns,
+     * and the member manages the whole restaurant (an offer may run at several branches).
+     *
+     * @return Collection<int, Campaign>
+     */
+    private function campaigns(): Collection
+    {
+        $tenant = app(TenantContext::class)->tenantOrFail('QR campaigns');
+        if (! app(FeatureAccessService::class)->enabled($tenant, 'campaigns.enabled') || ! Gate::allows('create', [QrCode::class, QrCodeType::Campaign, null])) {
+            return new Collection;
+        }
+
+        return Campaign::query()->whereIn('status', [CampaignStatus::Draft->value, ...CampaignStatus::countedValues()])->orderBy('name')->get();
+    }
+
     private function existing(): QrCode
     {
-        return QrCode::query()->with(['branch', 'table'])->where('public_id', (string) $this->codePublicId)->firstOrFail();
+        return QrCode::query()->with(['branch', 'table', 'campaign'])->where('public_id', (string) $this->codePublicId)->firstOrFail();
     }
 
     /** Active branches the member may create codes for. @return Collection<int, Branch> */

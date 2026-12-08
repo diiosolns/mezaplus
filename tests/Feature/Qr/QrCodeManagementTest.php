@@ -88,7 +88,7 @@ class QrCodeManagementTest extends TestCase
 
         $cases = [
             'unknown type' => [['type' => 'menu'], 'type'],
-            'campaign not yet' => [['type' => 'campaign'], 'type'],
+            'campaign without an offer' => [['type' => 'campaign'], 'campaign'],
             'restaurant with branch' => [['type' => 'restaurant', 'branch' => $r->branch->public_id], 'type'],
             'branch missing' => [['type' => 'branch'], 'branch'],
             'other restaurant branch' => [['type' => 'branch', 'branch' => $other['r']->branch->public_id], 'branch'],

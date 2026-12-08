@@ -214,7 +214,8 @@ app or an account. The code never changes when you edit menus, prices or opening
 - **Before printing:** check that your menu is published, and ask your platform administrator to confirm the site runs
   on its final web address (the address inside the code cannot be changed after printing).
 - **New QR code:** choose what it opens. **Whole restaurant** (shop window, flyers), **Branch** (that branch's prices
-  and availability) or **Table** (records which table was scanned). Campaign, loyalty and feedback codes come later.
+  and availability) or **Table** (records which table was scanned) or **Offer** (opens one of your offers while it runs, otherwise your menu).
+  Loyalty and feedback codes come later.
   Pick a colour (dark enough to scan; light colours are refused), an optional printed label up to 40 characters, the
   logo in the middle, and the caption "Scan for the menu / Changanua kuona menyu". The preview updates as you type.
 - **Codes for every table:** creates a code for each active table of a branch that has none, then **Print sheet**
@@ -232,6 +233,48 @@ app or an account. The code never changes when you edit menus, prices or opening
   appear. If your subscription is restricted, customers see "menu temporarily unavailable" until it is renewed.
 - Staff limited to some branches see and manage only their branches' codes; whole-restaurant codes need a member
   with all branches.
+
+## Offers and vouchers (for restaurant owners, managers, marketing staff and cashiers)
+Open **Campaigns** to create offers that customers claim on their phone, and **Vouchers** to check and redeem them at
+the till. Customers do not need an account: they open your menu or scan an offer QR code, tap **Get my voucher** and
+show the code (`XXXXX-XXXXX`) when they pay.
+
+- **New campaign:** give it a title customers see (e.g. "20% off lunch") and an internal name; choose the **kind of
+  offer** — *Standard*, *Happy hour* (only on the days and hours you add) or *Spend and save* (needs a minimum spend) —
+  and the **reward**: a percentage (with an optional largest discount), an amount off, a free item, or buy one get
+  one free. Optionally limit it to some items or categories, set a minimum spend or a minimum number of items, choose
+  the branches, the dates (times are in your restaurant's timezone) and how many vouchers are available. Then **Save
+  draft**.
+- **Publish** checks the offer and shows what is missing. An offer with a start in the future is *Scheduled* and
+  starts on its own; otherwise it is *Active* at once. Your plan limits how many campaigns can be scheduled, active or
+  paused at the same time; drafts and ended campaigns do not count. Offers welcome customers back: **offers may not
+  ask for reviews or ratings** — the builder refuses that wording.
+- **Pause** stops new vouchers; **Resume** continues. **End now** finishes the offer for good. Vouchers already
+  claimed stay valid until they expire (the time you chose under *Voucher valid for*, never after the offer ends).
+  **Archive** hides a draft or ended campaign from the list.
+- **After the first voucher** the reward, conditions, branches, items, times and validity are fixed so customers get
+  what they were promised. You can still change the texts, move the end date and raise the number of vouchers.
+- **Banner and sharing:** upload an optional banner (at least 800 × 300). The campaign page shows the public link and
+  the offer QR codes; **New QR code** creates one (choose *Offer*).
+- **How many vouchers?** Customers are anonymous until customer verification arrives, so MezaPlus cannot guarantee
+  "one per person": a phone gets its own voucher back if it asks again, but another phone can claim another one. The
+  number of vouchers is the real limit — set it with that in mind. Offers for verified, new, returning or birthday
+  customers and loyalty offers come in later updates.
+
+**At the till (Vouchers screen):**
+1. Choose your branch, type the customer's code and press **Check**. Waiters can check a voucher; only cashiers,
+   branch managers, managers and owners can redeem.
+2. If it can be used, **check the receipt first**, then enter the receipt number and the purchase amount before the
+   discount. For offers on items, enter how many of each qualifying item are on the receipt. MezaPlus calculates the
+   discount and shows what the customer pays. A voucher works once; a receipt can carry only one voucher unless the
+   offer allows combining.
+3. Pressing **Redeem** twice by accident does not apply the discount twice.
+4. **Reverse** (managers and owners, within 7 days, with a reason) undoes a redemption made by mistake. The voucher is
+   then cancelled and cannot be used again. Every redemption and reversal is recorded with the staff member's name.
+
+The list shows only the last four characters of each code; the full code stays on the customer's phone. If your
+subscription is restricted, offers disappear and nobody can claim new vouchers, but vouchers already given out can
+still be checked and redeemed.
 
 ## Language and theme
 Visitors switch language (EN/SW) and theme (light/dark/system) from the top bar; signed-in users' choices are saved

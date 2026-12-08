@@ -49,6 +49,7 @@
                                 </td>
                                 <td class="small">
                                     <span class="badge bg-blue-lt">{{ $code->type->label() }}</span>
+                                    @if ($code->campaign)<div class="text-secondary text-truncate mt-1" style="max-width: 11rem">{{ $code->campaign->name }}</div>@endif
                                     @if ($code->branch)<div class="text-secondary text-nowrap mt-1">{{ $code->branch->name }}@if ($code->table) · {{ $code->table->table_number }}@endif</div>@endif
                                 </td>
                                 <td class="text-end text-nowrap" title="{{ __(':count scans in total', ['count' => $code->scans_count]) }}">{{ $code->recent_scans_count }}</td>

@@ -81,6 +81,27 @@ class ScanTrackingService
         });
     }
 
+    /**
+     * This browser's existing visitor session at the restaurant, without creating one or
+     * recording anything (used to link a claimed voucher). Null when tracking is not allowed.
+     */
+    public function currentVisitorId(Tenant $tenant, Request $request): ?int
+    {
+        try {
+            $token = (string) $request->cookie((string) config('qr.visitor_cookie'), '');
+            if (! self::trackingAllowed($request) || preg_match('/^[A-Za-z0-9]{40}$/', $token) !== 1) {
+                return null;
+            }
+            $publicId = hash_hmac('sha256', $token.'|'.$tenant->id, (string) config('app.key'));
+
+            return $this->context->run($tenant, fn (): ?int => VisitorSession::query()->where('public_id', $publicId)->value('id'));
+        } catch (Throwable $e) {
+            Log::warning('qr.visitor_lookup_failed', ['error' => $e->getMessage()]);
+
+            return null;
+        }
+    }
+
     public static function trackingAllowed(Request $request): bool
     {
         return $request->header('DNT') !== '1' && $request->header('Sec-GPC') !== '1';
