@@ -1,6 +1,7 @@
 <?php
 
 use App\Http\Controllers\Customer\AccountController;
+use App\Http\Controllers\Customer\LoyaltyController;
 use App\Http\Controllers\Customer\OfferController;
 use App\Http\Controllers\Customer\PortalController;
 use App\Http\Controllers\Customer\PublicMediaController;
@@ -38,5 +39,11 @@ Route::middleware(['throttle:portal', 'customer.session'])->prefix('r/{restauran
     Route::get('/customer/export', [AccountController::class, 'export'])->middleware('throttle:customer-account')->name('customer.export');
     Route::post('/customer/delete', [AccountController::class, 'destroy'])->middleware('throttle:customer-account')->name('customer.delete');
     Route::post('/customer/logout', [AccountController::class, 'logout'])->middleware('throttle:customer-account')->name('customer.logout');
+    Route::get('/loyalty', [LoyaltyController::class, 'show'])->name('customer.loyalty');
+    Route::get('/loyalty/rewards', [LoyaltyController::class, 'show'])->name('customer.loyalty.rewards');
+    Route::get('/loyalty/account', [LoyaltyController::class, 'account'])->name('customer.loyalty.account');
+    Route::post('/loyalty/join', [LoyaltyController::class, 'join'])->middleware('throttle:loyalty-member')->name('customer.loyalty.join');
+    Route::post('/loyalty/rewards/{reward}/claim', [LoyaltyController::class, 'claim'])->middleware('throttle:loyalty-member')->where('reward', '[0-9A-Za-z]{26}')->name('customer.loyalty.claim.store');
+    Route::get('/loyalty/claims/{claim}', [LoyaltyController::class, 'voucher'])->where('claim', '[0-9A-Za-z]{26}')->name('customer.loyalty.claim');
     Route::get('/media/{media}/{variant?}', PublicMediaController::class)->where(['media' => '[0-9A-Za-z]{26}', 'variant' => 'thumb'])->name('customer.media');
 });

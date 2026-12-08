@@ -262,6 +262,42 @@ Still to come: `EnsureSubscriptionActive`, `EnsureFeatureEnabled` (Phase 04), `R
 - Event `CustomerVisitRecorded` (after commit). Jobs: `CleanupExpiredVerificationCodesJob` (hourly),
   `EraseInactiveCustomersJob` (daily 03:40, per restaurant).
 
+## Loyalty points, stamps and rewards (Phase 10, ADR-0020)
+
+- Models in `app/Models/Loyalty` (`LoyaltyProgram`, `LoyaltyAccount`, `LoyaltyTransaction`, `LoyaltyPointLot`,
+  `LoyaltyPointAllocation`, `LoyaltyReward`, `LoyaltyRewardClaim`, `LoyaltyRewardRedemption`), all `BelongsToTenant`.
+  `LoyaltyTransaction` and `LoyaltyPointAllocation` throw on update and delete. Enums in `app/Enums/Loyalty`
+  (`ProgramType` points/visits, `UnitType` points/stamps, `ProgramStatus`, `TransactionType`, `RewardType`,
+  `RewardStatus`, `ClaimStatus`, `AccountStatus`); exception `LoyaltyRejected(reason, message, field)`; DTOs
+  `EarningResult`, `ClaimResult`; `config/loyalty.php`.
+- Services (`app/Services/Loyalty`):
+  - `LoyaltyLedgerService` — the only writer of balances and lots: `credit()` (transaction + lot), `debit()`
+    (expire due lots first, then allocate earliest-expiry-first with row locks; refuses below zero), `refund()` (back
+    to the original lots, a new lot for an expired share), `expireLot()`/`expireDue()`, `forfeit()`, `available()`,
+    `reconcile()`. Every write goes through an idempotency key unique per restaurant.
+  - `LoyaltyEarningService` — `earnForVisit()` (called by `CustomerVisitService` in the visit's transaction: rules,
+    rounding in integer cents, welcome/birthday bonuses, auto-join), `reverseForVisit()`, `award()` (the award form:
+    records the visit with `loyalty.award`), `adjust()`, `enrol()`/`join()`.
+  - `LoyaltyProgramService` — save with plan and branch checks, lifecycle, rewards and reward images.
+  - `LoyaltyRewardService` — `claim()` (lock customer → reward → account → lots; stock, per-customer limit, deduct,
+    issue code), `find()`/`redeem()` (claim row locked, once per voucher), `void()`, `reverseRedemption()`,
+    `expire()`, `voidForClosedAccount()`, `redeemable()` for restricted plans.
+  - `LoyaltyExpiryService` (`expireLots()`, `expireClaims()`; a busy account is skipped and retried next run),
+    `LoyaltyInput` (form parsing), `RewardCode` (10-character Crockford code, HMAC, last 4, encrypted copy).
+- Integration: `CustomerVisitService` earns and reverses inside the visit transaction; `CustomerPrivacyService`
+  exports loyalty data and, on erasure, voids open claims and forfeits units; `QRCodeService` and `QrScanController`
+  handle `loyalty` codes; `CampaignEligibilityService` treats `loyalty` offers as members-only personal offers;
+  `VisitRecorder` shows what a visit earned.
+- HTTP: `Tenant\Loyalty\LoyaltyController` (programme, rewards, member page, adjust, void) and
+  `LoyaltyCounterController` (award, redeem, reverse; JSON with reason → status mapping); `LoyaltyProgramPolicy`;
+  Livewire `LoyaltyProgramBuilder`, `PointsAwardForm`, `RewardRedeemer`. Portal `Customer\LoyaltyController` with
+  the shared `Customer\Concerns\PortalForms` trait (form token, Origin check, nonce cookie) also used by
+  `AccountController`. Rate limiters `loyalty-member` (10/min per IP) and `loyalty-staff` (30/min per user).
+- Events (all `ShouldDispatchAfterCommit`): `LoyaltyPointsEarned`, `LoyaltyRewardClaimed`, `LoyaltyRewardRedeemed`;
+  listener `RecordLoyaltyEngagement` writes engagement events. Jobs: `ExpireLoyaltyPointsJob` (hourly),
+  `ExpireRewardClaimsJob` (every 5 minutes), `ReconcileLoyaltyJob` (daily 04:10); command `loyalty:reconcile`.
+- Lock order everywhere: customer → reward → account → claim → lots by id (ADR-0020 "Lock order").
+
 ## Front end
 
 - `resources/js/app.js` imports Tabler's bundled Bootstrap JS and registers the Alpine `themeSwitcher` component on

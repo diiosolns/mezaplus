@@ -3,11 +3,15 @@
 namespace App\Http\Controllers\Customer;
 
 use App\Enums\Campaign\CampaignStatus;
+use App\Enums\Loyalty\ProgramStatus;
+use App\Enums\Loyalty\RewardStatus;
 use App\Enums\Menu\CategoryStatus;
 use App\Enums\Menu\MenuItemStatus;
 use App\Enums\Restaurant\MediaPurpose;
 use App\Http\Controllers\Controller;
 use App\Models\Campaign\Campaign;
+use App\Models\Loyalty\LoyaltyProgram;
+use App\Models\Loyalty\LoyaltyReward;
 use App\Models\Media\MediaAsset;
 use App\Models\Menu\MenuCategory;
 use App\Models\Menu\MenuItem;
@@ -73,6 +77,10 @@ class PublicMediaController extends Controller
             // Offer banners while the offer is published (ADR-0018 §17).
             MediaPurpose::CampaignBanner => Campaign::query()->where('banner_id', $asset->id)
                 ->whereIn('status', [CampaignStatus::Scheduled->value, CampaignStatus::Active->value])->exists(),
+            // Reward images while the reward is offered by a live programme (ADR-0020).
+            MediaPurpose::LoyaltyReward => LoyaltyReward::query()->where('image_id', $asset->id)
+                ->where('status', RewardStatus::Active->value)
+                ->whereIn('program_id', LoyaltyProgram::query()->select('id')->whereIn('status', [ProgramStatus::Active->value, ProgramStatus::Paused->value]))->exists(),
         };
     }
 

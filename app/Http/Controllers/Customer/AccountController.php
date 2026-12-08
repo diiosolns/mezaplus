@@ -6,19 +6,21 @@ use App\Enums\Campaign\CouponStatus;
 use App\Enums\Customer\ConsentType;
 use App\Enums\Customer\VerificationChannel;
 use App\Exceptions\Customer\CustomerRejected;
+use App\Http\Controllers\Customer\Concerns\PortalForms;
 use App\Http\Middleware\ResolveCustomerSession;
 use App\Models\Campaign\Coupon;
 use App\Models\Customer\Customer;
 use App\Models\Customer\CustomerConsent;
 use App\Models\Customer\CustomerVerificationChallenge;
 use App\Models\Customer\CustomerVisit;
+use App\Models\Loyalty\LoyaltyAccount;
 use App\Models\Tenancy\Branch;
 use App\Models\Tenancy\Tenant;
 use App\Services\Customer\CustomerPrivacyService;
 use App\Services\Customer\CustomerService;
 use App\Services\Customer\CustomerSessionService;
 use App\Services\Customer\CustomerVerificationService;
-use App\Services\Customer\PortalFormToken;
+use App\Services\Loyalty\LoyaltyRewardService;
 use App\Services\Qr\PublicPortal;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Cookie;
@@ -43,7 +45,9 @@ use Symfony\Component\HttpFoundation\Response;
  */
 class AccountController extends PortalController
 {
-    private const RETURN_PATTERN = '/^(offers(\/[0-9A-Z]{26})?|vouchers|account)$/';
+    use PortalForms;
+
+    private const RETURN_PATTERN = '/^(offers(\/[0-9A-Z]{26})?|vouchers|account|loyalty(\/rewards)?)$/';
 
     public function show(Request $request, string $restaurant): Response
     {
@@ -246,6 +250,7 @@ class AccountController extends PortalController
             'marketing' => $marketing,
             'visitCode' => app(CustomerService::class)->visitCode($customer),
             'visitMinutes' => (int) config('customers.visit_code.minutes', 10),
+            'loyalty' => $this->loyaltySummary($tenant, $customer),
             'visits' => CustomerVisit::query()->where('customer_id', $customer->id)->with('branch')->latest('visited_at')->limit(10)->get(),
             'vouchers' => Coupon::query()->where('customer_id', $customer->id)->where('status', CouponStatus::Claimed->value)
                 ->where('expires_at', '>', now())->with('campaign')->latest('claimed_at')->limit(10)->get(),
@@ -261,37 +266,16 @@ class AccountController extends PortalController
         ], $error, $status, $field);
     }
 
-    /** @param  array<string, mixed>  $data */
-    private function form(Request $request, Tenant $tenant, string $view, ?Branch $branch, string $locale, array $data, ?string $error, int $status, ?string $field): Response
+    /** @return array{name: string, balance: ?string}|null the live programme and the member's balance */
+    private function loyaltySummary(Tenant $tenant, Customer $customer): ?array
     {
-        $response = $this->view($view, $tenant, $branch, $locale, $data + ['error' => $error, 'errorField' => $field, 'signedIn' => ResolveCustomerSession::customer($request)]);
-        $response->setStatusCode($status);
-
-        return $response;
-    }
-
-    private function token(Tenant $tenant, string $purpose): string
-    {
-        $request = request();
-        $name = (string) config('customers.form_cookie');
-        $nonce = $request->attributes->get('mezaplus.form_nonce') ?? $request->cookie($name);
-        if (! PortalFormToken::isWellFormedNonce($nonce)) {
-            $nonce = PortalFormToken::nonce();
+        $program = app(LoyaltyRewardService::class)->claimingProgram($tenant);
+        if ($program === null) {
+            return null;
         }
-        $request->attributes->set('mezaplus.form_nonce', $nonce);
-        Cookie::queue($this->cookie($request, $tenant, $name, (string) $nonce, 60));
+        $account = LoyaltyAccount::query()->where('customer_id', $customer->id)->where('program_id', $program->id)->where('status', 'active')->first();
 
-        return PortalFormToken::issue($tenant->id, $purpose, (string) $nonce);
-    }
-
-    /** null when the POST may go ahead, else the status: 403 (another site) or 419 (token). */
-    private function refuse(Request $request, Tenant $tenant, string $purpose): ?int
-    {
-        if (! $this->sameOrigin($request)) {
-            return 403;
-        }
-
-        return PortalFormToken::consume($request->input('form_token'), $tenant->id, $purpose, $request->cookie((string) config('customers.form_cookie'))) === null ? null : 419;
+        return ['name' => $program->name, 'balance' => $account ? $program->unit()->format($account->balance($program->unit())) : null];
     }
 
     /** @return array{0: ?string, 1: ?string} challenge public id and binding secret from the cookie */
@@ -337,19 +321,5 @@ class AccountController extends PortalController
     private function toAccount(Tenant $tenant, ?string $done = null): Response
     {
         return redirect()->to(route('customer.account', ['restaurant' => $tenant->slug] + ($done !== null ? ['done' => $done] : []) + PublicPortal::query($this->portal->branch(request(), $tenant))), 303);
-    }
-
-    private function cookie(Request $request, Tenant $tenant, string $name, string $value, int $minutes): \Symfony\Component\HttpFoundation\Cookie
-    {
-        return Cookie::make($name, $value, $minutes, '/r/'.$tenant->slug, null, $request->isSecure(), true, false, 'lax');
-    }
-
-    private function private(Response $response): Response
-    {
-        $response->headers->set('Cache-Control', 'no-store');
-        $response->headers->set('Referrer-Policy', 'no-referrer');
-        $response->headers->set('X-Robots-Tag', 'noindex, nofollow');
-
-        return $response;
     }
 }

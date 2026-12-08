@@ -20,11 +20,12 @@
                         <div class="form-selectgroup form-selectgroup-boxes d-flex flex-column flex-sm-row gap-2">
                             @foreach ($types as $option)
                                 <label class="form-selectgroup-item flex-fill">
-                                    @php($unavailable = ! $option->isEnabled() || ($option === \App\Enums\Qr\QrCodeType::Campaign && $campaigns->isEmpty()))
+                                    @php($unavailable = ! $option->isEnabled() || ($option === \App\Enums\Qr\QrCodeType::Campaign && $campaigns->isEmpty()) || ($option === \App\Enums\Qr\QrCodeType::Loyalty && ! $loyaltyAllowed))
                                     <input type="radio" wire:model.live="type" value="{{ $option->value }}" class="form-selectgroup-input" @disabled($unavailable)>
                                     <span class="form-selectgroup-label d-flex flex-column p-2 text-start">
                                         <span class="fw-medium">{{ $option->label() }}</span>
                                         @if (! $option->isEnabled())<span class="small text-secondary">{{ __('Coming later') }}</span>
+                                        @elseif ($unavailable && $option === \App\Enums\Qr\QrCodeType::Loyalty)<span class="small text-secondary">{{ __('Not in your plan') }}</span>
                                         @elseif ($unavailable)<span class="small text-secondary">{{ __('No offers yet') }}</span>@endif
                                     </span>
                                 </label>
@@ -36,6 +37,7 @@
                                 @case('restaurant') {{ __('Opens your restaurant page; customers choose a branch if you have several.') }} @break
                                 @case('branch') {{ __('Opens the menus offered at this branch, with its prices.') }} @break
                                 @case('campaign') {{ __('Opens the offer while it runs; before and after, it opens your menu.') }} @break
+                                @case('loyalty') {{ __('Opens your loyalty page, where customers join, see their points or stamps and claim rewards.') }} @break
                                 @default {{ __('For a table: opens the branch menus and records scans per table.') }}
                             @endswitch
                         </div>

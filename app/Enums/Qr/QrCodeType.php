@@ -4,8 +4,8 @@ namespace App\Enums\Qr;
 
 /**
  * SRS §04 QR types (ADR-0017). Restaurant, branch and table codes since Phase 07, campaign
- * codes since Phase 08 (ADR-0018 §16); loyalty and feedback codes are refused until their
- * modules exist (Phases 10–11).
+ * codes since Phase 08 (ADR-0018 §16), loyalty codes since Phase 10 (ADR-0020 §17); feedback
+ * codes are refused until Phase 11.
  */
 enum QrCodeType: string
 {
@@ -24,7 +24,7 @@ enum QrCodeType: string
 
     public function isEnabled(): bool
     {
-        return in_array($this, [self::Restaurant, self::Branch, self::Table, self::Campaign], true);
+        return in_array($this, [self::Restaurant, self::Branch, self::Table, self::Campaign, self::Loyalty], true);
     }
 
     public function needsBranch(): bool

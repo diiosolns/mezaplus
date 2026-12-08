@@ -10,6 +10,7 @@ use App\Enums\Tenancy\BranchStatus;
 use App\Events\Customer\CustomerVisitRecorded;
 use App\Exceptions\Campaign\CampaignRuleViolation;
 use App\Exceptions\Customer\CustomerRejected;
+use App\Exceptions\Loyalty\LoyaltyRejected;
 use App\Models\Campaign\CouponRedemption;
 use App\Models\Customer\Customer;
 use App\Models\Customer\CustomerVisit;
@@ -18,6 +19,7 @@ use App\Models\User;
 use App\Services\Access\TenantAccessService;
 use App\Services\Audit\AuditService;
 use App\Services\Campaign\CampaignInput;
+use App\Services\Loyalty\LoyaltyEarningService;
 use App\Support\Money;
 use App\Support\Receipt;
 use App\Support\TenantContext;
@@ -40,9 +42,14 @@ use Illuminate\Support\Facades\DB;
  *   transaction (recordForRedemption); if the receipt already has a visit it is not counted
  *   twice.
  * - Reversal by customers.manage within `visits.reversal_days`, with a reason.
+ * - Loyalty (Phase 10, ADR-0020 §4, §9): a recorded visit earns inside its own transaction
+ *   (LoyaltyEarningService::earnForVisit), and a reversal takes the earning back; a reversal
+ *   is refused when the customer already spent those units. The award form records visits
+ *   with loyalty.award instead of visits.record.
  *
- * Lock order: customer → receipt's visits (after campaign → limits → coupon when called from a
- * redemption), the same as voucher claims (campaign → limits → customer).
+ * Lock order: customer → receipt's visits → loyalty account → lots (after campaign → limits →
+ * coupon when called from a redemption), the same as voucher claims (campaign → limits →
+ * customer).
  */
 class CustomerVisitService
 {
@@ -57,10 +64,11 @@ class CustomerVisitService
      *
      * @throws CustomerRejected
      */
-    public function record(Customer $customer, Branch $branch, array $purchase, User $actor): VisitResult
+    public function record(Customer $customer, Branch $branch, array $purchase, User $actor, string $permission = 'visits.record'): VisitResult
     {
         $tenant = $this->context->tenantOrFail('record visit');
-        if ($branch->tenant_id !== $tenant->id || ! $this->access->can($actor, 'visits.record', $tenant, $branch)) {
+        if (! in_array($permission, ['visits.record', 'loyalty.award'], true)
+            || $branch->tenant_id !== $tenant->id || ! $this->access->can($actor, $permission, $tenant, $branch)) {
             throw new CustomerRejected('forbidden', __('You are not allowed to record visits at this branch.'), 'branch');
         }
         if ($branch->status !== BranchStatus::Active) {
@@ -155,6 +163,11 @@ class CustomerVisitService
                 'reversed_by' => $actor->id,
                 'reversal_reason' => $reason,
             ])->save();
+            try {
+                app(LoyaltyEarningService::class)->reverseForVisit($locked, $actor);
+            } catch (LoyaltyRejected $e) {
+                throw new CustomerRejected('loyalty_spent', $e->getMessage());
+            }
             $this->audit->record('customer.visit_reversed', $locked, [
                 'customer' => $locked->customer?->public_id, 'receipt' => $locked->receipt_reference, 'reason' => $reason,
             ], actor: $actor);
@@ -192,6 +205,7 @@ class CustomerVisitService
             'amount' => $amount, 'source' => $source->value,
         ], actor: $actor);
         CustomerVisitRecorded::dispatch($customer->tenant_id, $visit->id, $customer->id, $branch->id);
+        app(LoyaltyEarningService::class)->earnForVisit($visit, $customer, $actor);
 
         return $visit;
     }

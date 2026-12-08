@@ -11,11 +11,12 @@
 | 07 | Dynamic QR codes and mobile customer portal | `phase/07-qr-portal` | **Merged** — PR [#7](https://github.com/diiosolns/mezaplus/pull/7), merge `0a04eb4` |
 | 08 | Promotional campaigns, coupons and redemption | `phase/08-campaigns` | **Merged** — PR [#8](https://github.com/diiosolns/mezaplus/pull/8), merge `f016b73` |
 | 09 | Customer identity, verification and verified visits | `phase/09-customers` | **Merged** — PR [#10](https://github.com/diiosolns/mezaplus/pull/10), merge `86dca48` |
-| 10 | Points, visit stamps and rewards | — | Not started (prerequisites: docs/phases/09/handover.md) |
-| 11 | Analytics, exports, feedback | — | Not started |
+| 10 | Points, visit stamps and rewards | `phase/10-loyalty` | **Ready for review — not merged** (records: docs/phases/10/) |
+| 11 | Analytics, exports, feedback | — | Not started (prerequisites: docs/phases/10/handover.md) |
 | 12 | QA, security, deployment, pilot | — | Not started |
 
-Latest merge: `main` @ `86dca48` (Phase 09). Phase 10 has not started.
+Latest merge: `main` @ `96dccbf` (Phase 09 status record). Phase 10 is on `phase/10-loyalty`, based on `96dccbf`,
+awaiting review; it has not been pushed or merged.
 
 Merge metadata (PR URL, merge SHA) is recorded after the owner approves and the merge is verified on `origin/main`.
 
@@ -69,6 +70,14 @@ Merge metadata (PR URL, merge SHA) is recorded after the owner approves and the 
   per-restaurant sessions, encrypted contacts with blind indexes, versioned consent, export/erasure/24-month
   retention, restricting FKs, masked staff views, `visits.record` and receipt-based visits, per-customer limits,
   welcome/returning/birthday/exclusive offers, `notification_logs` only, all plans).
+- Recorded for Phase 10 (approved 2026-12-08): ADR-0020 — the 20 loyalty decisions (one live programme, plan
+  features per type, verified members only, earning only from verified visits in the visit transaction, integer
+  rounding and minimum spend, welcome/birthday bonuses, lots with earliest-expiry-first allocation, expiry of unused
+  units once, visit reversal refused when spent, claims deduct at once with hashed/encrypted vouchers, refunds to the
+  original lots or a new 30-day lot, redemption reversal within 7 days, reward types, audited adjustments,
+  paused/archived rules, programme branches, loyalty QR and members-only offers, privacy export/forfeit,
+  report-only reconciliation, no transfers).
+- Open: loyalty honesty at the till depends on staff checking the receipt, as for visits (ADR-0020 Consequences).
 - Open: fraud at the till still depends on staff checking receipts (ADR-0018 Consequences); "one voucher per person"
   holds for verified-only offers (Phase 09), not for offers open to anyone.
 - Open: SMS provider — none integrated; phone sign-in stays off until the owner approves a provider and its cost

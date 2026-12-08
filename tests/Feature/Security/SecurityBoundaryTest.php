@@ -43,12 +43,16 @@ class SecurityBoundaryTest extends TestCase
             'customer.consent' => 'throttle:customer-account',
             'customer.delete' => 'throttle:customer-account',
             'customer.logout' => 'throttle:customer-account',
+            'customer.loyalty.join' => 'throttle:loyalty-member',
+            'customer.loyalty.claim.store' => 'throttle:loyalty-member',
         ];
         $this->assertEqualsCanonicalizing(
             ['customer.qr', 'customer.restaurant', 'customer.menus', 'customer.menu', 'customer.item', 'customer.media',
                 'customer.offers', 'customer.offers.show', 'customer.offers.claim', 'customer.voucher', 'customer.vouchers',
                 'customer.account', 'customer.verify.request', 'customer.verify', 'customer.verify.confirm',
-                'customer.profile', 'customer.consent', 'customer.export', 'customer.delete', 'customer.logout'],
+                'customer.profile', 'customer.consent', 'customer.export', 'customer.delete', 'customer.logout',
+                'customer.loyalty', 'customer.loyalty.rewards', 'customer.loyalty.account', 'customer.loyalty.join',
+                'customer.loyalty.claim.store', 'customer.loyalty.claim'],
             $routes->map->getName()->values()->all(),
         );
         foreach ($routes as $route) {

@@ -20,6 +20,7 @@ use App\Models\Billing\Payment;
 use App\Models\Billing\TenantSubscription;
 use App\Models\Campaign\Campaign;
 use App\Models\Customer\Customer;
+use App\Models\Loyalty\LoyaltyProgram;
 use App\Models\Menu\Menu;
 use App\Models\Menu\MenuItem;
 use App\Models\Qr\QrCode;
@@ -31,6 +32,7 @@ use App\Policies\BranchPolicy;
 use App\Policies\CampaignPolicy;
 use App\Policies\CustomerPolicy;
 use App\Policies\EmployeeInvitationPolicy;
+use App\Policies\LoyaltyProgramPolicy;
 use App\Policies\MenuItemPolicy;
 use App\Policies\MenuPolicy;
 use App\Policies\QrCodePolicy;
@@ -133,6 +135,9 @@ class AppServiceProvider extends ServiceProvider
         RateLimiter::for('customer-verify-request', fn (Request $request) => Limit::perHour((int) config('customers.verification.requests_per_ip_per_hour', 10))->by((string) $request->ip()));
         RateLimiter::for('customer-verify-confirm', fn (Request $request) => Limit::perHour((int) config('customers.verification.confirms_per_ip_per_hour', 20))->by((string) $request->ip()));
         RateLimiter::for('customer-account', fn (Request $request) => Limit::perMinute(20)->by((string) $request->ip()));
+        // Loyalty (ADR-0020): member actions per IP; staff award, redeem and adjust per member.
+        RateLimiter::for('loyalty-member', fn (Request $request) => Limit::perMinute(10)->by((string) $request->ip()));
+        RateLimiter::for('loyalty-staff', fn (Request $request) => Limit::perMinute(30)->by($request->user()?->id ?: (string) $request->ip()));
         RateLimiter::for('uploads', fn (Request $request) => Limit::perMinute(20)->by($request->user()?->id ?: (string) $request->ip()));
     }
 
@@ -148,6 +153,7 @@ class AppServiceProvider extends ServiceProvider
         Gate::policy(Role::class, RolePolicy::class);
         Gate::policy(Branch::class, BranchPolicy::class);
         Gate::policy(Customer::class, CustomerPolicy::class);
+        Gate::policy(LoyaltyProgram::class, LoyaltyProgramPolicy::class);
         Gate::policy(EmployeeInvitation::class, EmployeeInvitationPolicy::class);
         Gate::policy(User::class, UserPolicy::class);
         Gate::policy(Menu::class, MenuPolicy::class);

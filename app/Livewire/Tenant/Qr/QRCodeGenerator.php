@@ -15,6 +15,7 @@ use App\Models\Qr\QrCode;
 use App\Models\Restaurant\RestaurantTable;
 use App\Models\Tenancy\Branch;
 use App\Services\Billing\FeatureAccessService;
+use App\Services\Loyalty\LoyaltyProgramService;
 use App\Services\Qr\QRCodeExportService;
 use App\Services\Qr\QRCodeService;
 use App\Services\Qr\QrDesign;
@@ -140,6 +141,7 @@ class QRCodeGenerator extends Component
         return view('livewire.tenant.qr.qr-code-generator', [
             'types' => QrCodeType::cases(),
             'campaigns' => $this->campaigns(),
+            'loyaltyAllowed' => app(LoyaltyProgramService::class)->planAllows(app(TenantContext::class)->tenantOrFail('QR loyalty')),
             'branches' => $branches,
             'tables' => $tables,
             'existing' => $this->codePublicId !== null ? $this->existing() : null,

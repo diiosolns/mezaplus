@@ -8,6 +8,8 @@ use App\Enums\Campaign\CouponStatus;
 use App\Enums\Campaign\OfferType;
 use App\Enums\Customer\ConsentType;
 use App\Enums\Customer\CustomerVisitStatus;
+use App\Enums\Loyalty\AccountStatus;
+use App\Enums\Loyalty\ProgramStatus;
 use App\Enums\Tenancy\BranchStatus;
 use App\Models\Campaign\Campaign;
 use App\Models\Campaign\CampaignLimit;
@@ -16,6 +18,8 @@ use App\Models\Campaign\Coupon;
 use App\Models\Customer\Customer;
 use App\Models\Customer\CustomerConsent;
 use App\Models\Customer\CustomerVisit;
+use App\Models\Loyalty\LoyaltyAccount;
+use App\Models\Loyalty\LoyaltyProgram;
 use App\Models\Tenancy\Branch;
 use App\Models\Tenancy\Tenant;
 use App\Services\Billing\FeatureAccessService;
@@ -36,7 +40,8 @@ use Illuminate\Support\Facades\DB;
  * claims: verified-audience offers need an active verified customer; personal offers also need
  * marketing consent and their condition (welcome: registered in the last `welcome_days`;
  * returning: at least one recorded visit; birthday: within `birthday_window_days` of the saved
- * birthday in the restaurant's timezone, saved at least `birthday_min_age_days` before); the
+ * birthday in the restaurant's timezone, saved at least `birthday_min_age_days` before;
+ * loyalty: an active member of the live loyalty programme, ADR-0020 §17); the
  * per-customer limit counts the customer's vouchers that were not cancelled (birthday: those of
  * the current birthday window). CouponIssuanceService evaluates this under the campaign, limits
  * and customer row locks, so concurrent claims cannot pass the limit.
@@ -126,6 +131,10 @@ class CampaignEligibilityService
                 ? null : Eligibility::no('not_returning', __('This offer is for returning customers, after a visit recorded by the restaurant.')),
             OfferType::Birthday => $this->birthdayWindowStart($customer, $tenant, $at) !== null
                 ? null : Eligibility::no('not_birthday', __('This offer is for customers around their birthday.')),
+            // Members of the live loyalty programme (ADR-0020 §17).
+            OfferType::Loyalty => LoyaltyAccount::query()->where('customer_id', $customer->id)->where('status', AccountStatus::Active->value)
+                ->whereIn('program_id', LoyaltyProgram::query()->select('id')->whereIn('status', [ProgramStatus::Active->value, ProgramStatus::Paused->value]))->exists()
+                ? null : Eligibility::no('not_member', __('This offer is for members of the loyalty programme.')),
             default => null,
         };
     }

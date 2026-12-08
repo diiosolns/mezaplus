@@ -48,6 +48,12 @@ Migrations are additive; never `migrate:fresh`/`reset` on real data.
 | 36 | `2026_12_12_100100_create_campaigns_tables` | `campaigns`, `campaign_rewards`, `campaign_rules`, `campaign_branches`, `campaign_menu_items`, `campaign_categories`, `campaign_schedules`, `campaign_limits` |
 | 37 | `2026_12_12_100200_create_coupons_tables` | `coupons`, `coupon_redemptions`, `coupon_redemption_reversals` |
 | 38 | `2026_12_12_100300_add_campaign_foreign_key_to_qr_codes` | FK `qr_codes_campaign_fk` |
+| 39 | `2026_12_13_100100_create_customers_tables` | `customers`, `customer_consents`, `customer_visits` |
+| 40 | `2026_12_13_100200_create_customer_verification_tables` | `customer_verification_challenges`, `customer_sessions`, `notification_logs` |
+| 41 | `2026_12_13_100300_add_customer_foreign_keys` | `customer_id` FKs on `visitor_sessions`, `qr_scan_events`, `engagement_events`, `coupons`, `coupon_redemptions` |
+| 42 | `2026_12_14_100100_create_loyalty_programs_tables` | `loyalty_programs`, `loyalty_program_branches`, `loyalty_rewards` |
+| 43 | `2026_12_14_100200_create_loyalty_ledger_tables` | `loyalty_accounts`, `loyalty_transactions`, `loyalty_point_lots`, `loyalty_point_allocations` |
+| 44 | `2026_12_14_100300_create_loyalty_reward_claims_tables` | `loyalty_reward_claims`, `loyalty_reward_redemptions` |
 
 Migration 1 replaces the Laravel skeleton's users migration before any deployment (no data existed).
 
@@ -345,7 +351,7 @@ Phase 05 changes no existing table; `branches` already had `address`, `latitude`
 |---|---|---|
 | id, tenant_id | | FK `media_assets_tenant_fk`; unique `media_assets_tenant_id_uq (tenant_id, id)` |
 | public_id | CHAR(26) | ULID, unique `media_assets_public_id_uq`; used in URLs (addition) |
-| purpose | VARCHAR(20) | `logo`, `cover`, `menu_item`, `category` (addition; the last two since Phase 06); index `media_assets_tenant_purpose_ix (tenant_id, purpose, created_at)` |
+| purpose | VARCHAR(20) | `logo`, `cover`, `menu_item`, `category` (addition; the last two since Phase 06), `loyalty_reward` (since Phase 10); index `media_assets_tenant_purpose_ix (tenant_id, purpose, created_at)` |
 | disk | VARCHAR(20) | private disk (`MEDIA_DISK`) |
 | path | VARCHAR(191) | `tenants/{tenant public_id}/media/{ulid}.webp`, unique `media_assets_path_uq` |
 | mime_type | VARCHAR(50) | always `image/webp` (re-encoded) |
@@ -499,7 +505,7 @@ All tenant-owned (T): `tenant_id` FK to `tenants` (restrict) and the `BelongsToT
 | id, tenant_id | | unique `qr_codes_tenant_id_uq (tenant_id, id)` (target of the scan events key) |
 | public_id | CHAR(26) | ULID for staff URLs; unique `qr_codes_public_id_uq` |
 | public_token | VARCHAR(32) `ascii_bin` | 20-character base62 random token in `/q/{token}`; **globally** unique `qr_codes_token_uq`, case-sensitive; never changed |
-| type | VARCHAR(20) | `restaurant`, `branch`, `table`, `campaign` (since Phase 08) enabled; `loyalty`, `feedback` reserved |
+| type | VARCHAR(20) | `restaurant`, `branch`, `table`, `campaign` (since Phase 08), `loyalty` (since Phase 10) enabled; `feedback` reserved |
 | branch_id | BIGINT NULL | composite FK `qr_codes_branch_fk (tenant_id, branch_id)` → `branches`, **restrict** |
 | table_id | BIGINT NULL | composite FK `qr_codes_table_fk (tenant_id, branch_id, table_id)` → `restaurant_tables (tenant_id, branch_id, id)`, **restrict** |
 | campaign_id | BIGINT NULL | composite FK `qr_codes_campaign_fk (tenant_id, campaign_id)` → `campaigns`, **restrict** (Phase 08) |
@@ -546,7 +552,7 @@ companion tables cascade only if a campaign row were removed by hand.
 | title | VARCHAR(120) | what customers see |
 | description, terms | TEXT NULL | `terms` is a deviation |
 | banner_id | BIGINT NULL | composite FK `campaigns_banner_fk` → `media_assets`, restrict |
-| offer_type | VARCHAR(20) | `standard`, `happy_hour`, `spending` enabled; `welcome`, `returning`, `birthday`, `exclusive`, `loyalty` reserved |
+| offer_type | VARCHAR(20) | `standard`, `happy_hour`, `spending` enabled; `welcome`, `returning`, `birthday`, `exclusive` (since Phase 09), `loyalty` (since Phase 10) enabled |
 | audience | VARCHAR(20) default `anyone` | deviation; `verified` reserved for Phase 09 |
 | priority | SMALLINT | 0–100, higher first |
 | starts_at, ends_at | TIMESTAMP NULL | UTC; both set when published |
@@ -682,11 +688,108 @@ created (ADR-0019 §15).
 `coupons_customer_fk`, `coupon_redemptions_customer_fk`: `(tenant_id, customer_id)` → `customers (tenant_id, id)`,
 restrict.
 
+## Phase 10 tables (loyalty points, stamps and rewards — ADR-0020)
+
+Migrations `2026_12_14_100100_create_loyalty_programs_tables`, `..._100200_create_loyalty_ledger_tables`,
+`..._100300_create_loyalty_reward_claims_tables`. All additive and new. Every table has `tenant_id` and a unique
+`(tenant_id, id)`; every reference is a composite FK `(tenant_id, x_id)`, **restrict** unless stated. Units are
+whole numbers: signed BIGINT on transactions and allocations, unsigned on lots.
+
+### loyalty_programs (SRS §07.7) — T
+| Column | Type | Notes |
+|---|---|---|
+| public_id | CHAR(26) | ULID (deviation) |
+| name, description | VARCHAR(80), TEXT NULL | |
+| program_type | VARCHAR(20) | `points` or `visits` (stamps); fixed once a customer has joined |
+| earning_rate | INT | 1–10,000 points per spend unit, or stamps per visit |
+| spend_unit | DECIMAL(18,2) NULL | TZS per earning step; required for `points`, empty for `visits` |
+| min_spend | DECIMAL(18,2) NULL | > 0; nothing earned below it (deviation) |
+| welcome_bonus, birthday_bonus | INT | 0–1,000,000 (deviation) |
+| expiry_days | SMALLINT NULL | 1–3650; empty = never expire; applies to new lots |
+| status | VARCHAR(20) | `draft/active/paused/archived` |
+| live_marker | generated, stored | 1 while active or paused; unique `loyalty_programs_live_uq (tenant_id, live_marker)` = one live programme |
+| created_by, activated_at, paused_at, archived_at | | deviation |
+
+CHECK `loyalty_programs_chk` (type, status, rate, spend unit per type, min spend, bonus caps, expiry range).
+
+### loyalty_program_branches (SRS §07.7) — T
+`program_id` (composite FK, cascade), `branch_id` (composite FK, restrict); unique `(program_id, branch_id)`.
+
+### loyalty_rewards (SRS §07.7) — T
+| Column | Type | Notes |
+|---|---|---|
+| public_id | CHAR(26) | deviation |
+| program_id | BIGINT | composite FK, restrict |
+| name, description | VARCHAR(80), TEXT NULL | |
+| image_id | BIGINT NULL | composite FK → `media_assets` (`loyalty_reward`), deviation |
+| required_units | INT | 1–100,000,000 |
+| reward_type | VARCHAR(20) | `free_item`, `fixed`, `percentage` |
+| reward_value | DECIMAL(18,2) NULL | amount off, or 1–100 % |
+| max_discount_amount | DECIMAL(18,2) NULL | cap for percentages (deviation) |
+| reward_item_id | BIGINT NULL | composite FK → `menu_items` for free items (deviation) |
+| stock_limit, claimed_count | INT NULL, INT | CHECK `claimed_count <= stock_limit` (deviation) |
+| per_customer_limit | SMALLINT NULL | 1–1000 (deviation) |
+| validity_days | SMALLINT | 1–365, default 30 (deviation) |
+| sort_order, status | | `active/inactive/archived` |
+
+CHECK `loyalty_rewards_chk` ties `reward_value`, `reward_item_id` and `max_discount_amount` to the type.
+
+### loyalty_accounts (SRS §07.7) — T
+| Column | Type | Notes |
+|---|---|---|
+| public_id | CHAR(26) | deviation |
+| customer_id, program_id | BIGINT | composite FKs; unique `loyalty_accounts_customer_uq (customer_id, program_id)` |
+| membership_number | CHAR(8) | random digits; unique per restaurant (deviation) |
+| points_balance, stamps_balance | BIGINT | summary balances, written only by `LoyaltyLedgerService`; CHECK ≥ 0 |
+| status | VARCHAR(20) | `active/closed`; CHECK closed ⇔ `closed_at` |
+| enrolled_at, welcome_bonus_at, birthday_bonus_year, last_activity_at, closed_at | | deviation (bonus markers) |
+
+### loyalty_transactions (SRS §07.7 "ledger") — T, append-only
+| Column | Type | Notes |
+|---|---|---|
+| public_id | CHAR(26) | deviation |
+| account_id, branch_id NULL | BIGINT | composite FKs |
+| transaction_type | VARCHAR(20) | `earn`, `bonus`, `adjust`, `claim`, `refund`, `reverse`, `expire`, `forfeit` |
+| unit_type | VARCHAR(10) | `points/stamps` (deviation) |
+| amount | BIGINT | signed, ≠ 0; sign fixed per type by CHECK (adjust either) |
+| balance_after | BIGINT | ≥ 0 (deviation) |
+| source_type, source_id | VARCHAR(30), BIGINT NULL | `customer_visit`, `reward_claim`, `adjustment`, `point_lot`, `account`, `transaction` (refunds and reversals point at the original) |
+| reverses_id | BIGINT NULL | unique; required for `reverse` (deviation) |
+| idempotency_key | VARCHAR(80) | unique `(tenant_id, idempotency_key)`: `earn:visit:{id}`, `expire:lot:{id}`, `refund:claim:{id}`, … |
+| reason, created_by, occurred_at, created_at | | no `updated_at`; the model refuses updates and deletes |
+
+### loyalty_point_lots — T (SRS §07.7)
+`account_id`, `earning_transaction_id` (unique; the credit that created it), `unit_type`, `original_points` > 0,
+`remaining_points` ≤ original (unsigned), `expires_at` NULL, `expired_at` NULL. CHECK `expired_at IS NULL OR
+remaining_points = 0`. Index `(expires_at, remaining_points)` for the expiry job.
+
+### loyalty_point_allocations — T (SRS §07.7), append-only
+`transaction_id`, `point_lot_id`, `points` (signed, ≠ 0: negative takes from a lot, positive gives back); unique
+`(transaction_id, point_lot_id)`.
+
+### loyalty_reward_claims (SRS §07.7) — T
+| Column | Type | Notes |
+|---|---|---|
+| public_id | CHAR(26) | voucher page address |
+| account_id, reward_id | BIGINT | composite FKs |
+| code_hash | CHAR(64) | HMAC of the 10-character code; unique per restaurant (deviation) |
+| code_suffix, code_ciphertext | CHAR(4), TEXT | last 4 for staff lists; encrypted copy for the owner (deviation) |
+| unit_type, units_spent | | units_spent > 0 |
+| status | VARCHAR(20) | `issued/redeemed/expired/void` |
+| claim_transaction_id, refund_transaction_id NULL | BIGINT | both unique; an expired claim must have its refund |
+| idempotency_key | VARCHAR(64) | unique per restaurant |
+| claimed_at, expires_at, redeemed_at, voided_at, voided_by, void_reason | | CHECK `expires_at > claimed_at`; void ⇔ `voided_at` |
+
+### loyalty_reward_redemptions (SRS §07.7) — T
+`public_id`, `claim_id` (**unique**: one redemption per voucher), `branch_id`, `redeemed_by`, `receipt_reference`,
+`receipt_key` (normalised), `purchase_amount` NULL (> 0), `idempotency_key` (unique per restaurant), `redeemed_at`,
+`reversed_at`, `reversed_by`, `reversal_reason` (CHECK both or neither).
+
 ## Coordination with later phases (additive only)
 | Phase | Adds | References |
 |---|---|---|
-| 10 | loyalty programmes, points, stamps, rewards | `customers`, `customer_visits` (stamps from recorded visits), `offer_type = loyalty`, loyalty QR codes |
+| 11 | feedback, analytics read models | `customers`, `customer_visits`, `loyalty_transactions`, `loyalty_reward_redemptions`, `engagement_events`, feedback QR codes |
 
 ## Pending (later phases)
 
-Loyalty and feedback tables are **not created yet**.
+Feedback tables are **not created yet**.

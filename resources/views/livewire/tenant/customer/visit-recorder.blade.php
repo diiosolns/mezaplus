@@ -17,6 +17,7 @@
                     <div class="fw-bold">{{ $result['replayed'] ? __('This visit was already recorded.') : __('Visit recorded.') }}</div>
                     {{ __(':name · receipt :receipt · :amount', ['name' => $result['name'], 'receipt' => $result['receipt'], 'amount' => $result['amount']]) }}<br>
                     {{ trans_choice(':count verified visit in total|:count verified visits in total', $result['visits']) }}
+                    @if ($result['loyalty'] ?? null)<br><span class="fw-medium">{{ $result['loyalty'] }}</span>@endif
                 </div>
                 <button type="button" wire:click="startOver" class="btn btn-primary">{{ __('Next customer') }}</button>
             @elseif ($found === null)

@@ -21,5 +21,6 @@
 | [0017](ADR-0017-dynamic-qr-codes-and-customer-portal.md) | Dynamic QR codes and the mobile customer portal | Accepted (owner approved) |
 | [0018](ADR-0018-promotional-campaigns-coupons-and-redemption.md) | Promotional campaigns, coupons and redemption | Accepted (owner approved) |
 | [0019](ADR-0019-customer-identity-verification-and-visits.md) | Customer identity, verification and verified visits | Accepted (owner approved) |
+| [0020](ADR-0020-loyalty-points-stamps-and-rewards.md) | Loyalty points, visit stamps and rewards | Accepted (owner approved) |
 
 Format: Context · Decision · Consequences. Deviations from the SRS require owner approval.

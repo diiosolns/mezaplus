@@ -29,8 +29,8 @@ use Livewire\Component;
  * SRS §10.3 CampaignBuilder (ADR-0018 §1–3, §15): offer type, reward, rules, dates, weekday
  * hours, branches, items and categories, quota, voucher validity, stacking and terms. Saves a
  * draft (or the published campaign) through CampaignService, which validates everything again.
- * Personal offers (welcome, returning, birthday, exclusive) and per-customer limits make the
- * offer verified-only (ADR-0019 §13–14); loyalty offers are visible but cannot be chosen yet. Once vouchers
+ * Personal offers (welcome, returning, birthday, exclusive, loyalty) and per-customer limits make
+ * the offer verified-only (ADR-0019 §13–14, ADR-0020 §17). Once vouchers
  * exist, the locked settings are shown read-only. Wording that asks for reviews or ratings is
  * flagged as you type.
  */

@@ -200,6 +200,26 @@ System roles: Owner and Manager have all of it. Branch Manager has `customers.vi
 `visits.record` (visit code only). Marketing Manager, Analyst and Read Only have `customers.view`. Waiter and Menu
 Manager have none. No role except Owner and Manager has `customers.manage` or `customers.export`.
 
+## Enforced in Phase 10
+No new permission codes: the SRS §08 `loyalty.*` codes now guard real screens (ADR-0020). `LoyaltyProgramPolicy`
+and the services check every action again, with the branch where one is involved.
+
+| Action | Requirement |
+|---|---|
+| **Loyalty** overview, member page | `loyalty.view` (plan has points or stamps) |
+| create, edit, activate, pause, resume, archive the programme; rewards, their images and status | `loyalty.configure` **and** all-branch scope (a programme spans branches) |
+| award form (`/loyalty/award`): record the visit that earns | `loyalty.award` at the chosen branch (`visits.record` is not needed for this form) |
+| `/visits` (Phase 09) recording a visit at a programme branch | `visits.record`; the visit earns automatically |
+| check and redeem a reward voucher | `loyalty.redeem` at a programme branch in the staff member's branches; works while restricted |
+| adjust a balance (credit or debit) | `loyalty.adjust`; reason 5–255 characters; at most 100,000 units; audited `loyalty.adjusted` |
+| cancel (void) an unused reward voucher, reverse a redemption (within 7 days) | `loyalty.adjust`; reason required; audited |
+| reverse a visit that earned | `customers.manage` (Phase 09); the earning is reversed with it, refused when the units are spent |
+| customer joins, claims a reward, sees their voucher and history | the customer's own session at this restaurant |
+
+System roles: Owner and Manager have all `loyalty.*` codes. Branch Manager and Cashier have `loyalty.view`,
+`loyalty.award`, `loyalty.redeem`. Marketing Manager has `loyalty.view` and `loyalty.configure`. Read Only has
+`loyalty.view`. Waiter, Menu Manager and Analyst have none. Only Owner and Manager have `loyalty.adjust`.
+
 ## Conventions for later phases
 - Check on **every** controller action, Livewire action and API endpoint, not only in navigation.
 - Use `tenant.permission:<code>` on routes and `tenant.branch` on routes with a branch parameter; pass the branch to

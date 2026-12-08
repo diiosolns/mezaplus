@@ -1,4 +1,4 @@
-# Administrator guide (Phases 01–06)
+# Administrator guide (Phases 01–10)
 
 ## Create the first platform administrator
 1. On the server: `php artisan mezaplus:create-platform-admin` — enter name, email and a password (≥10 characters
@@ -304,6 +304,56 @@ need an account. Your customers are yours only: the same person at another resta
   their account themselves. Accounts unused for 24 months are deleted automatically. These keep working even if your
   subscription is restricted.
 - **Never ask a customer for their sign-in code.** Staff never need it; only the visit code is shown at the till.
+
+## Loyalty: points, stamps and rewards (for restaurant owners, managers, marketing staff, branch managers and cashiers)
+Loyalty is in the plans that include *Loyalty points* or *Loyalty visits* (Business and Enterprise by default); with
+another plan the **Loyalty** menu item is hidden. Customers need an account (see *Customers and visits*) to collect.
+
+![Loyalty overview](../phases/10/screenshots/loyalty-overview.png)
+
+- **Create the programme (owners, managers, marketing staff with access to all branches):** **Loyalty → Create a
+  programme**. Choose **Points** (for example *1 point for every TZS 1,000 spent*; amounts are rounded down, so TZS
+  2,999 gives 2 points) or **Stamps** (stamps per visit; one stamp visit per customer, branch and day). Optionally set
+  a minimum spend, a welcome bonus (given once, with the first earning), a birthday bonus (once a year, on a visit
+  within 7 days of the birthday) and an expiry in days. Pick the branches where customers collect. The preview shows
+  what a sample purchase earns. Save keeps it as a draft; **Start programme** makes it live. Only one programme can
+  be live; once a customer has joined, its type can no longer change. A changed expiry applies to new points only.
+- **Rewards:** **Add reward** — a free menu item, an amount off or a percentage off (with an optional maximum), the
+  points or stamps it costs, how many days the reward voucher stays valid (30 by default), and optionally a stock,
+  a limit per customer and a picture. **Hide** a reward to stop new claims without losing it; **Archive** it when it
+  is finished.
+- **Pause / Resume / Archive:** paused — nobody earns, but members can still claim and use rewards; archived — the
+  programme ends, no earning or claims, but reward vouchers already issued can be used until they expire.
+- **Earning at the till (cashiers, branch managers):** recording a visit on **Visits** earns automatically at a
+  programme branch, and the result shows what was earned. Or use **Loyalty → Award points or stamps**: type the
+  customer's visit code (on their phone) or their 8-digit membership number, the receipt number and the amount paid,
+  then **Record visit and award**. **Check the receipt** first. A receipt counts once per branch; pressing twice never
+  earns twice.
+
+  ![Award points](../phases/10/screenshots/loyalty-award-done.png)
+- **Customers claim rewards on their phone:** the *Loyalty* page (from the restaurant page, *My account* or a loyalty
+  QR code) shows their balance and the rewards; **Get this reward** takes the points or stamps at once and shows a
+  10-character reward code. Only the customer can see the code.
+- **Redeem a reward (cashiers, branch managers):** **Loyalty → Redeem a reward**: choose your branch, type the code,
+  press **Check**, then give the reward, enter the receipt number and press **Give the reward and mark it used**. A
+  code works once; a second attempt says it was already used. Reward vouchers already issued still work if your
+  subscription is restricted.
+
+  ![Redeem a reward](../phases/10/screenshots/loyalty-redeem-done.png)
+- **Corrections (owners and managers only, always with a reason):** open a member from **Loyalty** or from the
+  customer's page. **Adjust balance** adds or removes points (never below zero, at most 100,000 at a time).
+  **Cancel reward** cancels an unused reward and gives the points back. A reward given by mistake can be reversed
+  within 7 days from the recent redemptions. Reversing a visit on **Visits** also takes back what it earned; if the
+  customer has already spent those points, cancel the reward first or adjust the balance. Every correction is
+  recorded in the audit log. A balance can never be typed in directly.
+- **Expiry:** points expire per earning, oldest-expiring first are used first, and only unused points expire. A
+  reward that was not used in time gives its points back automatically.
+- **Loyalty QR code and offers:** on **QR codes** choose *Loyalty* to print a code that opens the loyalty page. On
+  **Offers**, the *Loyalty reward* type is a personal offer to members who allow personal offers; it costs no
+  points.
+- **If something looks wrong:** the platform administrator can run `php artisan loyalty:reconcile`; it checks every
+  balance against its history every night and reports differences without changing anything.
+- Points and stamps belong to one restaurant: they cannot be moved between customers or restaurants.
 
 ## Language and theme
 Visitors switch language (EN/SW) and theme (light/dark/system) from the top bar; signed-in users' choices are saved

@@ -252,6 +252,38 @@ must keep working while restricted); `/visits` is inside `subscription.active`. 
 | GET | `/visits` | `tenant.visits.index` | `visits.record`; Livewire `VisitRecorder` (visit code, receipt, amount; `throttle` 30 look-ups/min per user) and recent visits of the member's branches |
 | POST | `/visits/{visit}/reverse` | `tenant.visits.reverse` | `customers.manage`; `reason` 5–255 characters; within 7 days |
 
+Phase 10 loyalty routes (ADR-0020). Configuration, the member page and the award form sit inside
+`subscription.active` and `feature:loyalty.points.enabled,loyalty.visits.enabled` (either feature opens them). The
+reward voucher routes sit in `tenant.active` **without** `subscription.active` or the feature middleware, so vouchers
+already issued stay redeemable while restricted (ADR-0020 §2); `LoyaltyRewardService::redeemable()` decides.
+`{program}`, `{reward}`, `{account}`, `{claim}`, `{redemption}` are ULID `public_id`s bound inside the tenant.
+`LoyaltyProgramPolicy` and the services repeat the permission and branch checks; configuration also needs all-branch
+scope. Responses of the JSON routes: 200/201, 403 (permission, branch, plan), 404 (unknown code or customer), 409
+(used, voided, expired, duplicate receipt, idempotency conflict), 422 (validation, balance, rules).
+
+| Method | URI (after `/app/{tenant}`) | Name | Route middleware / notes |
+|---|---|---|---|
+| GET | `/loyalty` | `tenant.loyalty.index` | `loyalty.view`; **Loyalty** overview: programme, rewards, recent vouchers and activity |
+| GET | `/loyalty/programs/create` | `tenant.loyalty.programs.create` | `loyalty.configure`; Livewire `LoyaltyProgramBuilder` (type, rate, spend unit, min spend, bonuses, expiry, branches; preview) |
+| GET | `/loyalty/programs/{program}/edit` | `tenant.loyalty.programs.edit` | `loyalty.configure`; same builder; type locked once a customer joined |
+| POST | `/loyalty/programs/{program}/activate` | `tenant.loyalty.programs.activate` | `loyalty.configure`; plan feature checked; one live programme |
+| POST | `/loyalty/programs/{program}/pause`, `/resume`, `/archive` | `tenant.loyalty.programs.pause` / `.resume` / `.archive` | `loyalty.configure` |
+| GET | `/loyalty/programs/{program}/rewards/create` | `tenant.loyalty.rewards.create` | `loyalty.configure` |
+| POST | `/loyalty/programs/{program}/rewards` | `tenant.loyalty.rewards.store` | `loyalty.configure`; `name`, `description`, `required_units`, `reward_type` (`free_item`/`fixed`/`percentage`), `reward_value`, `max_discount_amount`, `reward_item`, `stock_limit`, `per_customer_limit`, `validity_days`, `sort_order` |
+| GET | `/loyalty/rewards/{reward}/edit` | `tenant.loyalty.rewards.edit` | `loyalty.configure` |
+| PUT | `/loyalty/rewards/{reward}` | `tenant.loyalty.rewards.update` | `loyalty.configure` |
+| POST | `/loyalty/rewards/{reward}/status` | `tenant.loyalty.rewards.status` | `loyalty.configure`; `status` = `active`/`inactive`/`archived` |
+| POST | `/loyalty/rewards/{reward}/image` | `tenant.loyalty.rewards.image.store` | `loyalty.configure`, `throttle:uploads`; `image` |
+| DELETE | `/loyalty/rewards/{reward}/image` | `tenant.loyalty.rewards.image.destroy` | `loyalty.configure` |
+| GET | `/loyalty/accounts/{account}` | `tenant.loyalty.accounts.show` | `loyalty.view`; member page: balance, lots, history, vouchers; adjust and void forms with `loyalty.adjust` |
+| POST | `/loyalty/accounts/{account}/adjust` | `tenant.loyalty.adjust` | `loyalty.adjust`, `throttle:loyalty-staff` (30/min per user); `direction` (`credit`/`debit`), `units` (1–100,000), `reason` 5–255, `idempotency_key`; audited |
+| POST | `/loyalty/claims/{claim}/void` | `tenant.loyalty.claims.void` | `loyalty.adjust`; `reason` 5–255; units back to the member |
+| GET | `/loyalty/award` | `tenant.loyalty.award.page` | `loyalty.award`; Livewire `PointsAwardForm` |
+| POST | `/loyalty/award` | `tenant.loyalty.award` | `loyalty.award`, `throttle:loyalty-staff`; `visit_code` or `membership_number`, `branch`, `receipt`, `amount`, `Idempotency-Key` header or `idempotency_key`; records the verified visit, which earns; JSON |
+| GET | `/loyalty/redeem` | `tenant.loyalty.redeem.page` | `loyalty.redeem`; Livewire `RewardRedeemer` (check, then redeem); outside `subscription.active` |
+| POST | `/loyalty/redeem` | `tenant.loyalty.redeem` | `loyalty.redeem`, `throttle:loyalty-staff`; `code`, `branch`, `receipt`, `amount`, idempotency key; JSON; outside `subscription.active` |
+| POST | `/loyalty/redemptions/{redemption}/reverse` | `tenant.loyalty.redemptions.reverse` | `loyalty.adjust`; `reason` 5–255; within 7 days; voids the claim and refunds |
+
 Reactivating an employee or branch, inviting, adding, creating or reactivating a QR code, creating, duplicating or restoring a menu item, and publishing or resuming a campaign are quota-checked (`FeatureAccessService::reserve()`), so they
 are refused while restricted or over the plan limit, with an explanatory message. Feature-gated module routes added later
 use `feature:<code>` (403 when the plan lacks it).
@@ -295,7 +327,14 @@ the `mezaplus_lang` cookie).
 | GET | `/r/{restaurant}/customer/export` | `customer.export` | `throttle:customer-account` | Signed in; JSON download of the customer's data |
 | POST | `/r/{restaurant}/customer/delete` | `customer.delete` | `throttle:customer-account` | Signed in; `confirm=1`; erases the account and signs out |
 | POST | `/r/{restaurant}/customer/logout` | `customer.logout` | `throttle:customer-account` | Ends this session |
+| GET | `/r/{restaurant}/loyalty` | `customer.loyalty` | `throttle:portal` | Programme landing: how to earn, rewards; signed in: balance, join and claim buttons; without a live programme (or the plan feature) a short "no programme" notice |
+| GET | `/r/{restaurant}/loyalty/rewards` | `customer.loyalty.rewards` | `throttle:portal` | Same page, opened at the rewards |
+| GET | `/r/{restaurant}/loyalty/account` | `customer.loyalty.account` | `throttle:portal` | Signed in (else to sign-in with `return=loyalty`): membership number, balance, lots expiring, history, reward vouchers; `no-store`; reachable while restricted |
+| POST | `/r/{restaurant}/loyalty/join` | `customer.loyalty.join` | `throttle:loyalty-member` (10/min) | Signed in, form token `loyalty-join`; creates the account |
+| POST | `/r/{restaurant}/loyalty/rewards/{reward}/claim` | `customer.loyalty.claim.store` | `throttle:loyalty-member` | Signed in, form token `loyalty-claim`, `idempotency_key`; deducts and issues the voucher; 303 to the voucher page |
+| GET | `/r/{restaurant}/loyalty/claims/{claim}` | `customer.loyalty.claim` | `throttle:portal` | The owner's reward voucher (code while usable); 404 for anyone else; `no-store`, `no-referrer`; reachable while restricted |
 
 `/q/{token}` of an **offer** code redirects to `customer.offers.show` while the offer is live, otherwise to the menu.
+A **loyalty** code redirects to `customer.loyalty` (the plan feature is checked when the code is created).
 Tests assert the customer routes are exactly this set (each POST with its own limiter), all throttled, all `/r/` routes with `customer.session`, and without the `web`
 group, and that every `tenant.*` route carries the tenant middleware.
