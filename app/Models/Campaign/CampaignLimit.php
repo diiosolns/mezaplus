@@ -8,7 +8,7 @@ use Illuminate\Database\Eloquent\Model;
 /**
  * SRS §07.6 campaign_limits: the quota and its counters, locked (FOR UPDATE) by every claim and
  * redemption; a CHECK constraint stops the counters passing the quota (ADR-0018 §9).
- * per_customer_limit is stored but enforced only once customers are verified (Phase 09).
+ * per_customer_limit counts each verified customer's vouchers (ADR-0019 §13).
  *
  * @property int|null $max_claims
  * @property int|null $max_redemptions
