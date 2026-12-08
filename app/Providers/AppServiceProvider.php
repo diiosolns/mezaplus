@@ -17,6 +17,7 @@ use App\Models\Access\Role;
 use App\Models\Billing\Invoice;
 use App\Models\Billing\Payment;
 use App\Models\Billing\TenantSubscription;
+use App\Models\Campaign\Campaign;
 use App\Models\Menu\Menu;
 use App\Models\Menu\MenuItem;
 use App\Models\Qr\QrCode;
@@ -25,6 +26,7 @@ use App\Models\Tenancy\EmployeeInvitation;
 use App\Models\Tenancy\TenantMembership;
 use App\Models\User;
 use App\Policies\BranchPolicy;
+use App\Policies\CampaignPolicy;
 use App\Policies\EmployeeInvitationPolicy;
 use App\Policies\MenuItemPolicy;
 use App\Policies\MenuPolicy;
@@ -116,6 +118,9 @@ class AppServiceProvider extends ServiceProvider
         RateLimiter::for('qr-scan', fn (Request $request) => Limit::perMinute((int) config('qr.rate_limits.scan', 60))->by((string) $request->ip()));
         RateLimiter::for('portal', fn (Request $request) => Limit::perMinute((int) config('qr.rate_limits.public', 120))->by((string) $request->ip()));
         RateLimiter::for('downloads', fn (Request $request) => Limit::perMinute(30)->by($request->user()?->id ?: (string) $request->ip()));
+        // Campaigns (ADR-0018 §8): claims per IP, voucher checks per staff member.
+        RateLimiter::for('offer-claim', fn (Request $request) => Limit::perMinute((int) config('campaigns.claims_per_minute', 10))->by((string) $request->ip()));
+        RateLimiter::for('coupon-check', fn (Request $request) => Limit::perMinute((int) config('campaigns.checks_per_minute', 30))->by($request->user()?->id ?: (string) $request->ip()));
         RateLimiter::for('uploads', fn (Request $request) => Limit::perMinute(20)->by($request->user()?->id ?: (string) $request->ip()));
     }
 
@@ -135,6 +140,7 @@ class AppServiceProvider extends ServiceProvider
         Gate::policy(Menu::class, MenuPolicy::class);
         Gate::policy(MenuItem::class, MenuItemPolicy::class);
         Gate::policy(QrCode::class, QrCodePolicy::class);
+        Gate::policy(Campaign::class, CampaignPolicy::class);
         // "QRCodeGenerator" would otherwise become <livewire:...q-r-code-generator>.
         Livewire::component('tenant.qr.qr-code-generator', QRCodeGenerator::class);
 

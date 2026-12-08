@@ -123,6 +123,12 @@ class BranchService
             if (DB::table('qr_codes')->where('branch_id', $locked->id)->lockForUpdate()->exists()) {
                 throw new BranchProtected(__('This branch has QR codes. Deactivate the branch instead: printed codes must keep working or show a clear message.'));
             }
+            // Offers and vouchers refer to their branches (Phase 08, ADR-0018).
+            if (DB::table('campaign_branches')->where('branch_id', $locked->id)->exists()
+                || DB::table('coupons')->where('branch_id', $locked->id)->exists()
+                || DB::table('coupon_redemptions')->where('branch_id', $locked->id)->exists()) {
+                throw new BranchProtected(__('This branch is used by offers or vouchers. Deactivate the branch instead.'));
+            }
 
             $this->audit->record('branch.deleted', $locked, ['name' => $locked->name, 'slug' => $locked->slug], actor: $actor);
             $locked->delete();

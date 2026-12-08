@@ -2,6 +2,8 @@
 
 use App\Jobs\Billing\ProcessSubscriptionsJob;
 use App\Jobs\Billing\SendSubscriptionRemindersJob;
+use App\Jobs\Campaign\ExpireCouponsJob;
+use App\Jobs\Campaign\ProcessCampaignSchedulesJob;
 use App\Jobs\Qr\CleanupExpiredVisitorSessionsJob;
 use Illuminate\Foundation\Inspiring;
 use Illuminate\Support\Facades\Artisan;
@@ -17,3 +19,7 @@ Schedule::job(new SendSubscriptionRemindersJob)->dailyAt('08:00')->withoutOverla
 
 // Customer portal (ADR-0017): remove expired anonymous visitor sessions.
 Schedule::job(new CleanupExpiredVisitorSessionsJob)->dailyAt('03:10')->withoutOverlapping()->name('qr:cleanup-visitor-sessions');
+
+// Campaigns (ADR-0018 §12): start and end campaigns on their dates; expire unused vouchers.
+Schedule::job(new ProcessCampaignSchedulesJob)->everyMinute()->withoutOverlapping()->name('campaigns:process-schedules');
+Schedule::job(new ExpireCouponsJob)->everyFiveMinutes()->withoutOverlapping()->name('campaigns:expire-coupons');
