@@ -30,6 +30,8 @@ use Throwable;
  *   scans are counted.
  * - A scan (qr_scan_events) is not a visit: a visit (engagement event) starts with a new
  *   visitor or after 30 idle minutes.
+ * - Once the browser's visitor session is linked to a verified customer (ADR-0019 §12), scans
+ *   and events carry the customer too.
  * - Every method swallows its own failures: tracking must never break browsing.
  */
 class ScanTrackingService
@@ -55,6 +57,7 @@ class ScanTrackingService
                         'branch_id' => $code->branch_id,
                         'table_id' => $code->table_id,
                         'visitor_id' => $visitor?->id,
+                        'customer_id' => $visitor?->customer_id,
                         'device_type' => $device,
                         'scanned_at' => now(),
                     ])->save();
@@ -76,7 +79,7 @@ class ScanTrackingService
 
             $this->context->run($tenant, function () use ($tenant, $branch, $type, $subjectType, $subjectId, $request, $device): void {
                 $visitor = $this->visitor($tenant, $request, $device, $branch?->id);
-                $this->event($type, $visitor?->id, $branch?->id, $subjectType, $subjectId);
+                $this->event($type, $visitor?->id, $branch?->id, $subjectType, $subjectId, $visitor?->customer_id);
             });
         });
     }
@@ -148,17 +151,18 @@ class ScanTrackingService
         }
 
         if ($newVisit) {
-            $this->event(EngagementEventType::Visit, $session->id, $branchId, null, null);
+            $this->event(EngagementEventType::Visit, $session->id, $branchId, null, null, $session->customer_id);
         }
 
         return $session;
     }
 
-    private function event(EngagementEventType $type, ?int $visitorId, ?int $branchId, ?string $subjectType, ?int $subjectId): void
+    private function event(EngagementEventType $type, ?int $visitorId, ?int $branchId, ?string $subjectType, ?int $subjectId, ?int $customerId = null): void
     {
         $event = new EngagementEvent;
         $event->forceFill([
             'visitor_id' => $visitorId,
+            'customer_id' => $customerId,
             'branch_id' => $branchId,
             'event_type' => $type,
             'subject_type' => $subjectType,

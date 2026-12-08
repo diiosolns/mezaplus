@@ -17,5 +17,6 @@ final class CouponRedeemed implements ShouldDispatchAfterCommit
         public readonly int $campaignId,
         public readonly int $branchId,
         public readonly ?int $visitorId,
+        public readonly ?int $customerId = null,
     ) {}
 }

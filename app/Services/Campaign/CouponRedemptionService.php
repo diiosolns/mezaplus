@@ -25,8 +25,10 @@ use App\Services\Access\TenantAccessService;
 use App\Services\Audit\AuditService;
 use App\Services\Billing\FeatureAccessService;
 use App\Services\Billing\SubscriptionService;
+use App\Services\Customer\CustomerVisitService;
 use App\Services\Menu\MenuPricingService;
 use App\Support\Money;
+use App\Support\Receipt;
 use App\Support\TenantContext;
 use Illuminate\Database\UniqueConstraintViolationException;
 use Illuminate\Support\Facades\DB;
@@ -39,9 +41,10 @@ use Illuminate\Support\Facades\DB;
  *   this branch now and what the cashier must check.
  * - redeem() is the verified use, by a cashier, manager or owner, with the receipt reference,
  *   the purchase amount and the qualifying items ticked. The discount is computed here.
- *   Locks: campaign → campaign_limits → coupon → the receipt's redemptions. One redemption per
- *   coupon (unique coupon_id) and per idempotency key: a repeated request returns the first
- *   result, a replayed key with another voucher is refused.
+ *   Locks: campaign → campaign_limits → coupon → the receipt's redemptions (→ customer → the
+ *   receipt's visits). One redemption per coupon (unique coupon_id) and per idempotency key: a
+ *   repeated request returns the first result, a replayed key with another voucher is refused.
+ *   A verified customer's voucher records a verified visit once per receipt (ADR-0019 §11).
  * - reverse() (managers and owners, within 7 days, with a reason) voids the voucher for good.
  * - Branch scope: the member must hold the permission at the branch, and the campaign must be
  *   offered there. Vouchers already issued stay usable while the subscription is restricted
@@ -57,6 +60,7 @@ class CouponRedemptionService
         private readonly SubscriptionService $subscriptions,
         private readonly CampaignEligibilityService $eligibility,
         private readonly MenuPricingService $pricing,
+        private readonly CustomerVisitService $visits,
     ) {}
 
     /** Whether vouchers can be checked and redeemed at all for this restaurant now. */
@@ -153,11 +157,14 @@ class CouponRedemptionService
                 $locked->forceFill(['status' => CouponStatus::Redeemed, 'redeemed_at' => $now])->save();
                 $limits->forceFill(['redeemed_count' => $limits->redeemed_count + 1])->save();
 
+                // A verified customer's redemption is a verified visit (ADR-0019 §11), once per receipt.
+                $this->visits->recordForRedemption($redemption, $actor);
+
                 $this->audit->record('coupon.redeemed', $redemption, [
                     'voucher' => $locked->public_id, 'suffix' => $locked->code_suffix, 'campaign' => $campaign->public_id,
                     'branch' => $branch->public_id, 'receipt' => $receipt, 'purchase' => $amount, 'discount' => $discount,
                 ], actor: $actor);
-                CouponRedeemed::dispatch($tenant->id, $locked->id, $redemption->id, $campaign->id, $branch->id, $locked->visitor_id);
+                CouponRedeemed::dispatch($tenant->id, $locked->id, $redemption->id, $campaign->id, $branch->id, $locked->visitor_id, $locked->customer_id);
 
                 return new RedemptionResult($redemption, false);
             }, 3);
@@ -383,12 +390,8 @@ class CouponRedemptionService
     /** @return array{0: string, 1: string} the receipt as typed and its comparison key */
     private static function receipt(mixed $value): array
     {
-        $receipt = trim(preg_replace('/\s+/u', ' ', (string) $value) ?? '');
-        if ($receipt === '' || mb_strlen($receipt) > 40 || preg_match('/^[A-Za-z0-9 \-\/#.]+$/', $receipt) !== 1) {
-            throw new CouponRejected('receipt', __('Enter the receipt number (letters, digits, spaces and - / # . only).'), 'receipt');
-        }
-
-        return [$receipt, strtoupper(str_replace([' ', '-', '.', '/', '#'], '', $receipt)) ?: '0'];
+        return Receipt::normalise($value)
+            ?? throw new CouponRejected('receipt', __('Enter the receipt number (letters, digits, spaces and - / # . only).'), 'receipt');
     }
 
     /**

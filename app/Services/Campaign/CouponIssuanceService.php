@@ -9,6 +9,7 @@ use App\Exceptions\Campaign\CouponRejected;
 use App\Models\Campaign\Campaign;
 use App\Models\Campaign\CampaignLimit;
 use App\Models\Campaign\Coupon;
+use App\Models\Customer\Customer;
 use App\Models\Tenancy\Branch;
 use App\Support\TenantContext;
 use Illuminate\Database\UniqueConstraintViolationException;
@@ -24,7 +25,10 @@ use Illuminate\Support\Facades\DB;
  * link token as SHA-256). Concurrent claims therefore never pass max_claims, and the database
  * CHECK on the counters is a second guard.
  *
- * Without verified customers (Phase 09) the quota is the real limit: "one per browser" is a
+ * A signed-in verified customer's claim (ADR-0019 §13) also locks the customer row (order:
+ * campaign → limits → customer) before the identity and per-customer checks, and stores the
+ * customer on the voucher; concurrent claims of one customer therefore cannot pass
+ * per_customer_limit. For anonymous claims the quota is the real limit: "one per browser" is a
  * convenience enforced by the controller, not a guarantee.
  */
 class CouponIssuanceService
@@ -35,18 +39,20 @@ class CouponIssuanceService
     ) {}
 
     /** @throws CouponRejected */
-    public function claim(Campaign $campaign, ?Branch $branch, ?int $visitorId = null): IssuedVoucher
+    public function claim(Campaign $campaign, ?Branch $branch, ?int $visitorId = null, ?Customer $customer = null): IssuedVoucher
     {
         $tenant = $this->context->tenantOrFail('claim voucher');
 
         for ($attempt = 0; ; $attempt++) {
             try {
-                return DB::transaction(function () use ($tenant, $campaign, $branch, $visitorId): IssuedVoucher {
+                return DB::transaction(function () use ($tenant, $campaign, $branch, $visitorId, $customer): IssuedVoucher {
+                    // Lock order (ADR-0019 §13): campaign → limits → customer.
                     $locked = Campaign::query()->whereKey($campaign->id)->lockForUpdate()->firstOrFail();
                     $limits = CampaignLimit::query()->where('campaign_id', $locked->id)->lockForUpdate()->first();
+                    $holder = $customer !== null ? Customer::query()->whereKey($customer->id)->lockForUpdate()->first() : null;
                     $now = now();
 
-                    $check = $this->eligibility->evaluate($locked, $tenant, $branch, $now, CampaignEligibilityService::CLAIM, $limits);
+                    $check = $this->eligibility->evaluate($locked, $tenant, $branch, $now, CampaignEligibilityService::CLAIM, $limits, $holder);
                     if (! $check->eligible) {
                         throw new CouponRejected((string) $check->reason, (string) $check->message);
                     }
@@ -63,6 +69,7 @@ class CouponIssuanceService
                     $coupon = new Coupon;
                     $coupon->forceFill([
                         'campaign_id' => $locked->id,
+                        'customer_id' => $holder?->id,
                         'visitor_id' => $visitorId,
                         'branch_id' => $branch?->id,
                         'code_hash' => VoucherCode::hash($tenant->id, $code),
@@ -74,7 +81,7 @@ class CouponIssuanceService
                         'expires_at' => $expires,
                     ])->save();
 
-                    CouponClaimed::dispatch($tenant->id, $coupon->id, $locked->id, $branch?->id, $visitorId);
+                    CouponClaimed::dispatch($tenant->id, $coupon->id, $locked->id, $branch?->id, $visitorId, $holder?->id);
 
                     return new IssuedVoucher($coupon, $code, $token);
                 }, 3);
@@ -85,6 +92,16 @@ class CouponIssuanceService
                 }
             }
         }
+    }
+
+    /** A voucher of the signed-in customer by public id, or null (ADR-0019, authorised session). */
+    public function forCustomer(string $publicId, ?Customer $customer): ?Coupon
+    {
+        if ($customer === null || preg_match('/^[0-9A-Z]{26}$/', $publicId) !== 1) {
+            return null;
+        }
+
+        return Coupon::query()->where('public_id', $publicId)->where('customer_id', $customer->id)->first();
     }
 
     /**

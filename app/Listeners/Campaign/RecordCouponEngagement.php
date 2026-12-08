@@ -31,6 +31,7 @@ final class RecordCouponEngagement
                 $row = new EngagementEvent;
                 $row->forceFill([
                     'visitor_id' => $event->visitorId,
+                    'customer_id' => $event->customerId,
                     'branch_id' => $event->branchId,
                     'event_type' => $event instanceof CouponClaimed ? EngagementEventType::CouponClaim : EngagementEventType::CouponRedeem,
                     'subject_type' => 'coupon',

@@ -63,6 +63,8 @@ final class PermissionCatalog
             'coupons' => ['view', 'validate', 'redeem', 'reverse'],
             'loyalty' => ['view', 'configure', 'award', 'adjust', 'redeem'],
             'customers' => ['view', 'manage', 'export'],
+            // Staff-verified visits (ADR-0019 §11, addition to the SRS catalogue).
+            'visits' => ['record'],
             'feedback' => ['view', 'respond'],
             'reports' => ['view', 'export'],
             'branding' => ['manage'],
@@ -122,7 +124,7 @@ final class PermissionCatalog
             'branch_manager' => ['name' => 'Branch Manager', 'permissions' => [
                 'dashboard.view', 'branches.view', 'employees.view', 'menus.view', 'menus.update',
                 'qr_codes.view', 'campaigns.view', 'coupons.view', 'coupons.validate', 'coupons.redeem',
-                'loyalty.view', 'loyalty.award', 'loyalty.redeem', 'customers.view', 'feedback.view',
+                'loyalty.view', 'loyalty.award', 'loyalty.redeem', 'customers.view', 'visits.record', 'feedback.view',
                 'feedback.respond', 'reports.view',
             ]],
             'menu_manager' => ['name' => 'Menu Manager', 'permissions' => [
@@ -139,7 +141,7 @@ final class PermissionCatalog
             ]],
             'cashier' => ['name' => 'Cashier', 'permissions' => [
                 'dashboard.view', 'coupons.view', 'coupons.validate', 'coupons.redeem',
-                'loyalty.view', 'loyalty.award', 'loyalty.redeem',
+                'loyalty.view', 'loyalty.award', 'loyalty.redeem', 'visits.record',
             ]],
             'analyst' => ['name' => 'Analyst', 'permissions' => [
                 'dashboard.view', 'reports.view', 'reports.export', 'customers.view', 'feedback.view',

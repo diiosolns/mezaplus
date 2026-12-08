@@ -3,8 +3,8 @@
 namespace App\Enums\Campaign;
 
 /**
- * Who may claim (ADR-0018 §2, §5). Only "anyone" offers can be claimed anonymously; offers for
- * verified customers wait for Phase 09 identity and are refused until then.
+ * Who may claim (ADR-0018 §2, §5; ADR-0019 §13–14). "anyone" offers can be claimed anonymously;
+ * "verified" offers only by a customer signed in with a verified phone or email.
  */
 enum CampaignAudience: string
 {
@@ -13,7 +13,7 @@ enum CampaignAudience: string
 
     public function isEnabled(): bool
     {
-        return $this === self::Anyone;
+        return true;
     }
 
     public function label(): string

@@ -4,6 +4,8 @@ use App\Jobs\Billing\ProcessSubscriptionsJob;
 use App\Jobs\Billing\SendSubscriptionRemindersJob;
 use App\Jobs\Campaign\ExpireCouponsJob;
 use App\Jobs\Campaign\ProcessCampaignSchedulesJob;
+use App\Jobs\Customer\CleanupExpiredVerificationCodesJob;
+use App\Jobs\Customer\EraseInactiveCustomersJob;
 use App\Jobs\Qr\CleanupExpiredVisitorSessionsJob;
 use Illuminate\Foundation\Inspiring;
 use Illuminate\Support\Facades\Artisan;
@@ -23,3 +25,7 @@ Schedule::job(new CleanupExpiredVisitorSessionsJob)->dailyAt('03:10')->withoutOv
 // Campaigns (ADR-0018 §12): start and end campaigns on their dates; expire unused vouchers.
 Schedule::job(new ProcessCampaignSchedulesJob)->everyMinute()->withoutOverlapping()->name('campaigns:process-schedules');
 Schedule::job(new ExpireCouponsJob)->everyFiveMinutes()->withoutOverlapping()->name('campaigns:expire-coupons');
+
+// Customers (ADR-0019 §8): expired codes and sessions hourly; retention of inactive customers.
+Schedule::job(new CleanupExpiredVerificationCodesJob)->hourly()->withoutOverlapping()->name('customers:cleanup-verification-codes');
+Schedule::job(new EraseInactiveCustomersJob)->dailyAt('03:40')->withoutOverlapping()->name('customers:erase-inactive');
