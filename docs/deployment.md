@@ -120,12 +120,31 @@ pre-deployment backups instead.
 To roll back without real data, run `php artisan migrate:rollback --step=3` (drops the four tables and the index).
 With real data, restore the pre-deployment backup instead; printed codes stop working until Phase 07 is back.
 
+### Upgrading a Phase 07 installation to Phase 08
+1. Back up the database.
+2. Deploy the code (no new Composer or npm packages), then `php artisan migrate --force`: 3 additive migrations create
+   the 11 campaign and coupon tables and add the foreign key `qr_codes_campaign_fk`. No existing data changes; no
+   seeding needed (the `campaigns.enabled`, `campaigns.limit` and `coupons.enabled` plan features already exist since
+   Phase 04 — check their values per plan at **/platform/plans**).
+3. `php artisan optimize`. The scheduler cron entry must run every minute: `ProcessCampaignSchedulesJob` (every minute)
+   starts and ends campaigns, `ExpireCouponsJob` (every 5 minutes) marks expired vouchers. Both are queued jobs, so
+   the queue cron entry must run too. Vouchers are also checked synchronously, so a late job never lets an expired
+   voucher through.
+4. **Do not rotate `APP_KEY`** once vouchers exist (codes are hashed and encrypted with it).
+5. Check: publish a small test offer, claim it from a phone over https, validate and redeem it on the Vouchers screen,
+   then reverse the redemption and end the offer.
+
+To roll back without real data, run `php artisan migrate:rollback --step=3`. With real data, restore the
+pre-deployment backup instead (redeploying Phase 07 code with the Phase 08 tables in place is harmless: they are
+ignored, but issued vouchers can no longer be redeemed).
+
 ## Cron (cPanel → Cron Jobs, every minute)
 ```
 * * * * * cd /home/USER/mezaplus && php artisan schedule:run >> /dev/null 2>&1
 ```
 The scheduler runs the billing jobs (`routes/console.php`): `ProcessSubscriptionsJob` hourly and
-`SendSubscriptionRemindersJob` daily at 08:00, and since Phase 07 `CleanupExpiredVisitorSessionsJob` daily at 03:10.
+`SendSubscriptionRemindersJob` daily at 08:00, since Phase 07 `CleanupExpiredVisitorSessionsJob` daily at 03:10, and
+since Phase 08 `ProcessCampaignSchedulesJob` every minute and `ExpireCouponsJob` every 5 minutes.
 All are queued jobs, so the queue must also be processed. Without
 persistent workers, add a second cron entry:
 ```
@@ -137,7 +156,7 @@ invitation / "added to restaurant" emails (invitation payloads are encrypted in 
 subscription reminder/restriction emails.
 
 ## Rollback
-Code: redeploy the previous release. Schema: Phase 01–07 migrations can be rolled back with
+Code: redeploy the previous release. Schema: Phase 01–08 migrations can be rolled back with
 `php artisan migrate:rollback --step=N` **only on an environment without real data**; on production restore
 from the pre-deployment backup instead.
 

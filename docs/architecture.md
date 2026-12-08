@@ -199,6 +199,36 @@ Still to come: `EnsureSubscriptionActive`, `EnsureFeatureEnabled` (Phase 04), `R
 - Staff UI: `Tenant\Qr\QrCodeController` (index, downloads, branch sheet, status, bulk tables) and Livewire
   `QRCodeGenerator`; `QrCodePolicy` adds branch scope to the `qr_codes.*` permissions.
 
+## Campaigns and coupons (Phase 08, ADR-0018)
+
+- Models in `app/Models/Campaign` (`Campaign` with `reward`, `rules`, `limits`, `schedules`, `branches`, `menuItems`,
+  `categories`, `banner`, `coupons`; `Coupon` hides its hash, ciphertext and token hash; `CouponRedemption` hides the
+  idempotency key), all `BelongsToTenant`. Enums in `app/Enums/Campaign`; exceptions `CampaignRuleViolation` and
+  `CouponRejected(reason, message, field)`; DTOs in `app/DTOs/Campaign`.
+- Services (`app/Services/Campaign`):
+  - `CampaignInput` validates builder input (allowlisted types, public ids looked up inside the restaurant, dates in
+    the restaurant timezone stored in UTC) and `CampaignService` runs the lifecycle (create, update with locked
+    settings once vouchers exist, publish reserving `campaigns.limit`, pause, resume, end, archive, banner,
+    `processSchedules`), audited as `campaign.*`.
+  - `CampaignEligibilityService::evaluate()` (features, type, audience, running, branch, day/time window, quota) and
+    `CampaignSelectionService::availableOffers()` (running offers cached 60 s per restaurant, cleared after commit by
+    `RefreshCampaignCache`).
+  - `CouponIssuanceService::claim()` locks campaign → limits, checks eligibility, counts the claim and creates the
+    voucher (`VoucherCode`: Crockford code, HMAC hash, encrypted copy, link token). `ClaimToken` signs and spends the
+    claim form token.
+  - `CouponRedemptionService::validate()` (read-only) and `redeem()` (idempotency replay, transaction with 3 attempts,
+    locks campaign → limits → coupon, rules, `DiscountCalculator`, one non-stackable voucher per receipt,
+    `coupon.redeemed` audit), `reverse()` (7 days, voids the voucher).
+- Events (after commit): `CampaignPublished` (any change of a published campaign), `CouponClaimed`, `CouponRedeemed`;
+  listeners `RefreshCampaignCache` and `RecordCouponEngagement` (never throws). Jobs: `ProcessCampaignSchedulesJob`
+  (every minute), `ExpireCouponsJob` (every 5 minutes).
+- Customer side: `Customer\OfferController` (extends `PortalController`): offers list and page, the claim POST (the
+  only POST on the session-less portal: signed token + nonce cookie + Origin check + `throttle:offer-claim`), the
+  holder's private voucher page and "My vouchers". `QrScanController` sends offer QR codes to the offer while it runs.
+- Staff side: `Tenant\Campaign\CampaignController` and Livewire `CampaignBuilder` (`CampaignPolicy`: permission +
+  all-branch scope); `Tenant\Campaign\CouponController` (Vouchers screen, JSON `validate` and `redeem`, `reverse`)
+  and Livewire `CouponValidator`.
+
 ## Front end
 
 - `resources/js/app.js` imports Tabler's bundled Bootstrap JS and registers the Alpine `themeSwitcher` component on
@@ -220,7 +250,11 @@ Still to come: `EnsureSubscriptionActive`, `EnsureFeatureEnabled` (Phase 04), `R
 ## Caching
 
 Public portal pages are sent with `Cache-Control: private, no-cache` and `Vary: Cookie` (no shared caching of
-tenant pages); `/q/{token}` responses with `no-store`; public images with `public, max-age=604800`.
+tenant pages); `/q/{token}` responses with `no-store`; public images with `public, max-age=604800`. Offer pages,
+the claim and the voucher pages are `no-store` (voucher pages also `Referrer-Policy: no-referrer` and `noindex`).
+
+`CampaignSelectionService` caches the ids of running offers per restaurant for 60 s (`campaigns:running:{tenant}`);
+every campaign change clears it after commit, and eligibility is always evaluated live.
 
 `BrandingService::publicBranding()` caches the public branding per tenant and advanced flag; every profile, social,
 image and branding change clears it after commit.

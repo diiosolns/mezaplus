@@ -207,7 +207,36 @@ to some branches see and manage only those branches' codes.
 | PATCH | `/qr-codes/{qr}/status` | `tenant.qr-codes.status` | `qr_codes.deactivate`; `active` 0/1 (reactivation is quota-checked) |
 | GET | `/branches/{branch}/qr-sheet` | `tenant.qr-codes.sheet` | `qr_codes.download`, `tenant.branch`, `throttle:downloads`; A4 PDF, 6 active table codes per page |
 
-Reactivating an employee or branch, inviting, adding, creating or reactivating a QR code, and creating, duplicating or restoring a menu item are quota-checked (`FeatureAccessService::reserve()`), so they
+Phase 08 campaign routes (ADR-0018), with `subscription.active` and `feature:campaigns.enabled`. `{campaign}` is the
+campaign's ULID `public_id`, bound inside the tenant. `CampaignPolicy` also requires all-branch scope for everything
+except viewing.
+
+| Method | URI (after `/app/{tenant}`) | Name | Route middleware / policy |
+|---|---|---|---|
+| GET | `/campaigns` | `tenant.campaigns.index` | `campaigns.view`; `?status=`; shows `campaigns.limit` usage |
+| GET | `/campaigns/create` | `tenant.campaigns.create` | `campaigns.create`; Livewire `CampaignBuilder` (saves a draft) |
+| GET | `/campaigns/{campaign}` | `tenant.campaigns.show` | `campaigns.view`; settings, what blocks publishing, counts, discounts given, QR codes, recent redemptions |
+| GET | `/campaigns/{campaign}/edit` | `tenant.campaigns.edit` | `campaigns.update`; locked fields once vouchers exist; not for ended or archived |
+| POST | `/campaigns/{campaign}/publish` | `tenant.campaigns.publish` | `campaigns.publish`; draft → scheduled or active; reserves `campaigns.limit` |
+| POST | `/campaigns/{campaign}/pause` | `tenant.campaigns.pause` | `campaigns.pause`; active or scheduled → paused |
+| POST | `/campaigns/{campaign}/resume` | `tenant.campaigns.resume` | `campaigns.pause`; paused → active or scheduled |
+| POST | `/campaigns/{campaign}/end` | `tenant.campaigns.end` | `campaigns.pause`; → ended (claimed vouchers stay usable) |
+| POST | `/campaigns/{campaign}/archive` | `tenant.campaigns.archive` | `campaigns.update`; draft or ended → archived |
+| POST | `/campaigns/{campaign}/banner` | `tenant.campaigns.banner.store` | `campaigns.update`, `throttle:uploads`; `banner` image ≥ 800×300 |
+| DELETE | `/campaigns/{campaign}/banner` | `tenant.campaigns.banner.destroy` | `campaigns.update` |
+
+Phase 08 voucher routes sit in the `tenant.active` group **without** `subscription.active` (issued vouchers stay
+redeemable while restricted, ADR-0018 §13); the service checks `coupons.enabled` or the restricted-mode policy.
+`{redemption}` is the redemption's ULID `public_id`.
+
+| Method | URI (after `/app/{tenant}`) | Name | Route middleware / notes |
+|---|---|---|---|
+| GET | `/coupons` | `tenant.coupons.index` | `coupons.view`; **Vouchers** screen: Livewire `CouponValidator`, masked voucher list, recent redemptions; 403 when vouchers are not available |
+| POST | `/coupons/validate` | `tenant.coupons.validate` | `coupons.validate`, `throttle:coupon-check` (30/min per user); `code`, `branch`; JSON, read-only |
+| POST | `/coupons/redeem` | `tenant.coupons.redeem` | `coupons.redeem`, `throttle:coupon-check`; `code`, `branch`, `receipt`, `amount`, `items[public_id]=qty`, `Idempotency-Key` header or `idempotency_key`; JSON 201 (new), 200 (replay), 403, 404, 409 (used, conflict, quota, stacking), 422 |
+| POST | `/coupons/redemptions/{redemption}/reverse` | `tenant.coupons.reverse` | `coupons.reverse`; `reason` 5–255 characters; within 7 days |
+
+Reactivating an employee or branch, inviting, adding, creating or reactivating a QR code, creating, duplicating or restoring a menu item, and publishing or resuming a campaign are quota-checked (`FeatureAccessService::reserve()`), so they
 are refused while restricted or over the plan limit, with an explanatory message. Feature-gated module routes added later
 use `feature:<code>` (403 when the plan lacks it).
 
@@ -220,8 +249,9 @@ status. Further §09.2 routes arrive with their modules (Phases 03–11).
 | GET | `{fallback}` | 404 through the web stack (localized, themed error page) |
 
 ## Customer portal (SRS §09.3, `routes/customer.php`, middleware group `portal`)
-Anonymous and GET-only. The `portal` group has only queued cookies and route bindings: **no session, no CSRF token,
-no Livewire** (ADR-0017 §10). `{restaurant}` is the slug (`[a-z0-9-]{1,50}`); `{menu}`, `{item}`, `{media}` are ULID
+Anonymous. The `portal` group has only queued cookies and route bindings: **no session, no CSRF token, no Livewire**
+(ADR-0017 §10). Every route is GET except the offer claim, which is protected by a signed single-use form token bound
+to a nonce cookie, an Origin/Referer check and its own rate limit (ADR-0018 §8). `{restaurant}` is the slug (`[a-z0-9-]{1,50}`); `{menu}`, `{item}`, `{media}` are ULID
 `public_id`s looked up inside that restaurant. `?branch={slug}` picks the branch, `?lang=en|sw` the language (kept in
 the `mezaplus_lang` cookie).
 
@@ -232,7 +262,13 @@ the `mezaplus_lang` cookie).
 | GET | `/r/{restaurant}/menu` | `customer.menus` | `throttle:portal` | Menus available now; one menu → redirect to it |
 | GET | `/r/{restaurant}/menu/{menu}` | `customer.menu` | `throttle:portal` | Published menu for the branch and language; otherwise 404 |
 | GET | `/r/{restaurant}/items/{item}` | `customer.item` | `throttle:portal` | Only items visible in an available menu |
-| GET | `/r/{restaurant}/media/{media}/{variant?}` | `customer.media` | `throttle:portal` | Logo, cover, active item photos, active category images; `variant` = `thumb` (480 px WebP) |
+| GET | `/r/{restaurant}/media/{media}/{variant?}` | `customer.media` | `throttle:portal` | Logo, cover, active item photos, active category images, banners of scheduled or active offers; `variant` = `thumb` (480 px WebP) |
+| GET | `/r/{restaurant}/offers` | `customer.offers` | `throttle:portal` | Running offers (for the branch); 404 when the plan has no campaigns/vouchers |
+| GET | `/r/{restaurant}/offers/{campaign}` | `customer.offers.show` | `throttle:portal` | Offer page with the claim form (sets the `mezaplus_claim` nonce cookie); records `offer_view`; `no-store` |
+| POST | `/r/{restaurant}/offers/{campaign}/claim` | `customer.offers.claim` | `throttle:portal`, `throttle:offer-claim` (10/min) | Foreign origin 403; bad, reused or expired token 419; quota/schedule/branch 409; success 303 to the voucher page and the `mezaplus_vouchers` cookie |
+| GET | `/r/{restaurant}/voucher/{voucher}?t={token}` | `customer.voucher` | `throttle:portal` | The holder's private page; 404 without the right token; code shown only while usable; `no-store`, `no-referrer`, `noindex`; reachable while the menu is hidden by a restricted plan |
+| GET | `/r/{restaurant}/vouchers` | `customer.vouchers` | `throttle:portal` | This browser's vouchers (from the cookie); `no-store` |
 
-Not yet registered: `/r/{tenant}/offers…` (Phase 08). Tests assert the customer routes are exactly this GET-only,
-throttled set without the `web` group, and that every `tenant.*` route carries the tenant middleware.
+`/q/{token}` of an **offer** code redirects to `customer.offers.show` while the offer is live, otherwise to the menu.
+Tests assert the customer routes are exactly this set (only the claim is POST), all throttled and without the `web`
+group, and that every `tenant.*` route carries the tenant middleware.

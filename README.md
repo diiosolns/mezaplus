@@ -4,16 +4,19 @@ Multi-tenant restaurant SaaS for **digital menus, permanent QR codes, promotiona
 built for restaurants in Tanzania (English/Swahili, TZS, Africa/Dar_es_Salaam). A mobile app may follow later;
 this repository is the web application.
 
-> Status: **Phase 07 — Dynamic QR codes and mobile customer portal** (ready for review; Phases 01–06 merged).
+> Status: **Phase 08 — Promotional campaigns, coupons and redemption** (ready for review; Phases 01–07 merged).
 > See [docs/PROJECT_STATUS.md](docs/PROJECT_STATUS.md).
 > Restaurants register on a plan with a 14-day trial; owners run a workspace at `/app/{slug}` (staff, roles,
 > branches with opening hours and tables, restaurant profile, branding, **menus with categories, an item library,
 > sizes, modifiers, dietary tags, allergens, photos, branch prices, schedules and a draft → published → archived
-> lifecycle with a staff-only preview**, **permanent QR codes for the restaurant, branches and tables with PNG/SVG/PDF
-> exports**, subscription and invoices). Customers scan a code and browse the published menu at `/r/{slug}` on
-> their phone, in English or Swahili, without an account; scans and visits are counted without storing IP addresses. The platform manages plans, subscriptions,
-> invoices and manually confirmed payments; plan limits are enforced. There is **no payment gateway** and **no
-> ordering**. Offers, customer accounts, loyalty and analytics arrive in Phases 08–12 and are **not implemented yet**.
+> lifecycle with a staff-only preview**, **permanent QR codes for the restaurant, branches, tables and offers with
+> PNG/SVG/PDF exports**, **promotional campaigns (percentage, amount off, free item, buy one get one; happy hours and
+> minimum spend) with vouchers that cashiers check and redeem against the receipt**, subscription and invoices).
+> Customers scan a code and browse the published menu at `/r/{slug}` on their phone, in English or Swahili, without an
+> account, and claim offer vouchers; scans and visits are counted without storing IP addresses. The platform manages
+> plans, subscriptions, invoices and manually confirmed payments; plan limits are enforced. There is **no payment
+> gateway** and **no ordering**. Customer accounts and verification, loyalty and analytics arrive in Phases 09–12 and
+> are **not implemented yet**.
 
 ## Stack
 

@@ -8,14 +8,14 @@
 | 04 | Billing: plans, subscriptions, invoices, limits | `phase/04-billing` | **Merged** — PR [#4](https://github.com/diiosolns/mezaplus/pull/4), merge `acf2219` |
 | 05 | Restaurant profiles, branding, branches and tables | `phase/05-restaurant-setup` | **Merged** — PR [#5](https://github.com/diiosolns/mezaplus/pull/5), merge `28d12e2` |
 | 06 | Digital menu management | `phase/06-digital-menu` | **Merged** — PR [#6](https://github.com/diiosolns/mezaplus/pull/6), merge `a70327d` |
-| 07 | Dynamic QR codes and mobile customer portal | `phase/07-qr-portal` | **Ready for review** (not pushed, not merged) |
-| 08 | Campaigns and coupons | — | Not started (prerequisites: docs/phases/07/handover.md) |
-| 09 | Customers and verification | — | Not started |
+| 07 | Dynamic QR codes and mobile customer portal | `phase/07-qr-portal` | **Merged** — PR [#7](https://github.com/diiosolns/mezaplus/pull/7), merge `0a04eb4` |
+| 08 | Promotional campaigns, coupons and redemption | `phase/08-campaigns` | **Ready for review** (not pushed, not merged) |
+| 09 | Customer identity, verification and verified visits | — | Not started (prerequisites: docs/phases/08/handover.md) |
 | 10 | Loyalty | — | Not started |
 | 11 | Analytics, exports, feedback | — | Not started |
 | 12 | QA, security, deployment, pilot | — | Not started |
 
-Baseline for Phase 07: `main` @ `a70327d`.
+Baseline for Phase 08: `main` @ `0a04eb4`.
 
 Merge metadata (PR URL, merge SHA) is recorded after the owner approves and the merge is verified on `origin/main`.
 
@@ -46,7 +46,15 @@ Merge metadata (PR URL, merge SHA) is recorded after the owner approves and the 
   portal, an HMAC visitor cookie without IP or user agent and no cookie under DNT/GPC, scan vs visit, rate limits,
   PNG/SVG/PDF exports with logo and bilingual caption, public image thumbnails, `/q` not indexed, 90-day visitor
   retention, no Livewire on the portal, offers in Phase 08, `table_id` on scans, no staff check-in).
-- Housekeeping: delete the merged remote branches `phase/01-foundation`, `phase/02-tenancy`, `phase/03-access`, `phase/04-billing`, `phase/05-restaurant-setup` and `phase/06-digital-menu` in
+- Recorded for Phase 08 (approved 2026-12-08): ADR-0018 — the 19 campaign and voucher decisions (reward and occasion
+  types with identity-based offers disabled until Phase 09, allowlisted rules, lifecycle with settings locked after
+  the first voucher, `campaigns.limit` on scheduled/active/paused campaigns, anonymous claims limited by the quota,
+  hashed and encrypted 10-character codes, private voucher links, signed claim tokens with an Origin check, validate
+  vs redeem with server-computed discounts and idempotency, one non-stackable voucher per receipt, reversal by
+  managers within 7 days, expiry by job and on every use, restricted plans still redeem issued vouchers, all-branch
+  scope for campaign management, no rewards for reviews, offer QR codes, banners, engagement events, schema
+  deviations).
+- Housekeeping: delete the merged remote branches `phase/01-foundation`, `phase/02-tenancy`, `phase/03-access`, `phase/04-billing`, `phase/05-restaurant-setup`, `phase/06-digital-menu` and `phase/07-qr-portal` in
   the GitHub UI (the session's GitHub proxy refuses branch deletion).
 - Open: final pricing (the seeded TZS 20,000 / 50,000 / 100,000 monthly prices are SRS proposals, not validated).
 - Open: VAT/TRA — `BILLING_TAX_RATE` is 0; registration status, rate and invoice wording need the owner's
@@ -55,4 +63,6 @@ Merge metadata (PR URL, merge SHA) is recorded after the owner approves and the 
   approval. Until then payments are recorded manually.
 - Open: data protection — a compliance check against the Tanzania Personal Data Protection Act 2022 (visitor
   cookie, privacy note, retention) before launch (ADR-0017 §18).
+- Open: fraud at the till still depends on staff checking receipts (ADR-0018 Consequences); "one voucher per person"
+  needs verified customers (Phase 09).
 - Open: production hosting — confirm PHP 8.3+/MySQL 8 or MariaDB 10.6+ on the cPanel account.
