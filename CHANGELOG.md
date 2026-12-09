@@ -2,7 +2,24 @@
 
 All notable changes are recorded here. Versions follow the phase delivery plan (SRS §15).
 
-## Phase 12: QA, deployment and pilot readiness — ready for review (not merged)
+## After Phase 12: static analysis — ready for review (not merged)
+
+### Added
+- Larastan 3 at level 5 (`phpstan.neon`) in the CI lint job (approved decision 1, ADR-0022 §9); 0 errors.
+
+### Fixed
+- Unreachable `=== false` checks after `CarbonImmutable::createFromFormat` now test `null` (5 places; inputs were
+  already validated, so behaviour is unchanged).
+- Doc types corrected so the analysis can trust them: the tenant opt-out scope, branch lists in five Livewire
+  components, feedback relations, export rows and menu inputs (optional names, any keys), report breakdown keys.
+- Small clean-ups: redundant `?->` before `??`, dead null checks, an unused property, explicit `default` arms in two
+  `match` expressions, an audit-log page that called `pluck()` through the paginator contract.
+
+### Changed
+- Docs: the two proposed traceability exceptions are approved (privacy compliance not certified; real phones at
+  the pilot); blocker B11 resolved; Phase 12 recorded as merged.
+
+## Phase 12: QA, deployment and pilot readiness — merged 2026-12-09 (`766772c`)
 
 ### Added
 - Two-step sign-in (ADR-0022 §1): TOTP with an authenticator app, 10 single-use recovery codes, replay protection
@@ -35,8 +52,8 @@ All notable changes are recorded here. Versions follow the phase delivery plan (
 - `.env.example` lists all Phase 12 settings; `BACKUP_KEEP_MIN` is configurable.
 
 ### Not done
-- Larastan (approved decision 1) could not be installed: Composer downloads from GitHub are refused in the
-  development environment (ADR-0022 §9).
+- Larastan (approved decision 1) could not be installed in the development environment; added after the merge
+  (see above).
 - Real cPanel staging, real devices and pilot acceptance need the owner (docs/pilot/blockers.md).
 
 ## Phase 11: Analytics, feedback and platform operations — merged 2026-12-08 (`2ab348e`)

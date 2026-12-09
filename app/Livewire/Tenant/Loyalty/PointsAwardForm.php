@@ -84,7 +84,7 @@ class PointsAwardForm extends Component
         $this->found = [
             'name' => $customer->displayName(),
             'number' => $account?->displayNumber(),
-            'balance' => $account && $program ? $program->unit()->format($account->balance($program->unit())) : null,
+            'balance' => $account !== null ? $program->unit()->format($account->balance($program->unit())) : null,
         ];
         $this->idempotencyKey = (string) Str::uuid();
         $this->receipt = '';
@@ -179,7 +179,11 @@ class PointsAwardForm extends Component
         return true;
     }
 
-    /** Programme branches where the member may award. @return Collection<int, Branch> */
+    /**
+     * Programme branches where the member may award.
+     *
+     * @return Collection<int, Branch>
+     */
     private function branches(): Collection
     {
         $access = app(TenantAccessService::class);

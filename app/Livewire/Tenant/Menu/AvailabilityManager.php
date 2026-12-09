@@ -36,7 +36,7 @@ class AvailabilityManager extends Component
     {
         $branches = $this->branches();
         abort_if($branches->isEmpty(), 403);
-        $this->branch = (string) $branches->first()?->public_id;
+        $this->branch = (string) $branches->first()->public_id;
     }
 
     public function updatedBranch(): void
@@ -102,7 +102,11 @@ class AvailabilityManager extends Component
         ]);
     }
 
-    /** Active branches this member may manage menu availability for. */
+    /**
+     * Active branches this member may manage menu availability for.
+     *
+     * @return Collection<int, Branch>
+     */
     private function branches(): Collection
     {
         return Branch::query()->where('status', 'active')->orderByDesc('is_primary')->orderBy('name')->get()

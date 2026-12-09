@@ -30,6 +30,8 @@ jobs:
       - run: composer install --prefer-dist --no-interaction --no-progress
       - run: composer audit --abandoned=ignore
       - run: vendor/bin/pint --test
+      - name: Static analysis (Larastan level 5, ADR-0022 §9)
+        run: vendor/bin/phpstan analyse --no-progress --memory-limit=2G
 
   frontend:
     name: Frontend build (Vite)

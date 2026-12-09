@@ -64,7 +64,7 @@ class PageController extends Controller
             return [
                 'code' => $plan->code,
                 'name' => $plan->name,
-                'monthly_price' => (string) ($plan->priceFor()?->price ?? '0.00'),
+                'monthly_price' => (string) ($plan->priceFor()->price ?? '0.00'),
                 'branches' => $limit('branches.limit'),
                 'employees' => $limit('employees.limit'),
                 'menu_items' => $limit('menu_items.limit'),

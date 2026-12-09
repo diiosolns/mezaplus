@@ -54,7 +54,7 @@ class SecurityHeaders
     /** portal: /q and /r; staff: /app, /platform, /account, /livewire; marketing: the rest. */
     private function area(Request $request): string
     {
-        $first = explode('/', trim($request->path(), '/'))[0] ?? '';
+        $first = explode('/', trim($request->path(), '/'))[0];
 
         return match (true) {
             in_array($first, ['q', 'r'], true) => 'portal',

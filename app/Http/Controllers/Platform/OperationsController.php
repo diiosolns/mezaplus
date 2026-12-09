@@ -52,7 +52,7 @@ class OperationsController extends Controller
             'timezone' => (string) config('mezaplus.display_timezone'),
             'layout' => 'layouts.platform',
             'platform' => true,
-            'tenantNames' => Tenant::query()->whereIn('id', $logs->pluck('tenant_id')->filter()->unique())->pluck('name', 'id'),
+            'tenantNames' => Tenant::query()->whereIn('id', collect($logs->items())->pluck('tenant_id')->filter()->unique())->pluck('name', 'id'),
         ]);
     }
 

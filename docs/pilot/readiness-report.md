@@ -1,6 +1,6 @@
 # Pilot readiness report
 
-Date: 2026-12-09 · Code: branch `phase/12-qa-pilot` (Phase 12, pending review and merge) · Prepared by the
+Date: 2026-12-09 · Code: `main` (Phase 12 merged in PR #16, `766772c`; static-analysis follow-up after it) · Prepared by the
 development agent for the MezaPlus owner.
 
 ## Verdict
@@ -27,11 +27,11 @@ Pilot acceptance can only be given by real restaurant owners. Nothing in this re
 | Accessibility and mobile | Ready for Chromium; **real phones pending** | axe WCAG 2.1 AA: 18 pages clean; Pixel 7 walkthrough; EN and SW |
 | Performance | Acceptable | portal pages under 0.8 s locally; 5–51 queries per page; assets compressed and cached (145 KB CSS gzip; trimming is a follow-up) |
 | Documentation | Ready | runbook, operations guides, EN/SW quick guides (SW pending native review), training plan, checklist, sign-off sheet, release notes |
-| Static analysis | **Not done** | Larastan blocked by the environment (B11) |
+| Static analysis | Ready | Larastan level 5 in CI, 0 errors (follow-up after Phase 12; ADR-0022 §9) |
 | Legal and commercial | **Open** | data protection, promotions, tax, payment gateway, SMS, pricing (B4–B9) |
 
 ## Recommended path to the pilot
-1. Merge Phase 12 after review (Gate B).
+1. ~~Merge Phase 12 after review (Gate B).~~ Done: PR #16, merge `766772c`.
 2. The owner approves and provides the hosting, domain and SMTP. Deploy with the runbook and run the smoke check.
    Restore one real backup on the host.
 3. Get legal advice on B4/B5 and publish the privacy notice. Until then, run the pilot with menus, QR codes and

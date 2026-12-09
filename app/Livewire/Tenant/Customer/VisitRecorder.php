@@ -175,7 +175,11 @@ class VisitRecorder extends Component
         return true;
     }
 
-    /** Branches where the member may record visits. @return Collection<int, Branch> */
+    /**
+     * Branches where the member may record visits.
+     *
+     * @return Collection<int, Branch>
+     */
     private function branches(): Collection
     {
         $access = app(TenantAccessService::class);

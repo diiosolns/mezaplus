@@ -63,7 +63,7 @@ class DietaryTagService
         return Allergen::query()->orderBy('sort_order')->get();
     }
 
-    /** @param  array{name: string, translations?: array<string, ?string>}  $data */
+    /** @param  array{name?: ?string, translations?: array<string, ?string>}  $data */
     public function create(array $data, User $actor): DietaryTag
     {
         $tenant = $this->context->tenantOrFail('create dietary tag');

@@ -1,0 +1,17 @@
+includes:
+    - vendor/larastan/larastan/extension.neon
+
+parameters:
+    level: 5
+    paths:
+        - app
+        - config
+        - database
+        - routes
+    tmpDir: storage/framework/cache/phpstan
+    ignoreErrors:
+        # BillingCycle has one case today (monthly); the comparison stays so that another cycle needs no change here.
+        -
+            identifier: identical.alwaysTrue
+            path: app/Models/Billing/SubscriptionPlan.php
+            count: 1

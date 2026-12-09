@@ -41,7 +41,7 @@ class AuditService
             'tenant_id' => $tenantId ?? $this->context->id(),
             // A non-user actor (a verified customer, ADR-0019) is named by type and id.
             'actor_type' => $actor !== null || $actorId !== null ? $actorType : 'system',
-            'actor_id' => $actor?->id ?? $actorId,
+            'actor_id' => $actor->id ?? $actorId,
             'action' => $action,
             'subject_type' => $subject !== null ? self::subjectType($subject) : null,
             'subject_id' => $subject?->getKey(),

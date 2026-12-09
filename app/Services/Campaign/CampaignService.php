@@ -90,8 +90,8 @@ class CampaignService
             }
 
             $limits = CampaignLimit::query()->where('campaign_id', $locked->id)->lockForUpdate()->first();
-            $claimed = (int) ($limits?->claimed_count ?? 0);
-            $redeemed = (int) ($limits?->redeemed_count ?? 0);
+            $claimed = (int) ($limits->claimed_count ?? 0);
+            $redeemed = (int) ($limits->redeemed_count ?? 0);
             $hasVouchers = $claimed > 0 || Coupon::query()->where('campaign_id', $locked->id)->exists();
 
             if ($locked->status !== CampaignStatus::Draft && $hasVouchers && $input->lockedSettings() !== $this->currentSettings($locked)) {
@@ -439,7 +439,11 @@ class CampaignService
         ])->save();
     }
 
-    /** The stored counterpart of CampaignInput::lockedSettings(). @return array<string, mixed> */
+    /**
+     * The stored counterpart of CampaignInput::lockedSettings().
+     *
+     * @return array<string, mixed>
+     */
     private function currentSettings(Campaign $campaign): array
     {
         $campaign->unsetRelations()->load(['reward', 'rules', 'schedules']);

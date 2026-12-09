@@ -52,7 +52,7 @@ trait BelongsToTenant
      */
     public static function acrossTenants(): Builder
     {
-        return static::withoutGlobalScope(TenantScope::class);
+        return static::query()->withoutGlobalScope(TenantScope::class);
     }
 
     /** @return BelongsTo<Tenant, $this> */

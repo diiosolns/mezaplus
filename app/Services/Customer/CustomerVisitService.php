@@ -216,6 +216,7 @@ class CustomerVisitService
         return CustomerVisit::query()->where('branch_id', $branch->id)->where('active_receipt_key', $receiptKey)->lockForUpdate()->first();
     }
 
+    /** @phpstan-impure Reads rows that another request may have written. */
     private function replay(string $key, Customer $customer, Branch $branch, string $receiptKey): ?VisitResult
     {
         $existing = CustomerVisit::query()->where('idempotency_key', $key)->first();

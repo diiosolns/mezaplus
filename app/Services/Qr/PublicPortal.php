@@ -88,7 +88,11 @@ class PublicPortal
         return $locale;
     }
 
-    /** Query parameters that keep the branch in every link. @return array<string, string> */
+    /**
+     * Query parameters that keep the branch in every link.
+     *
+     * @return array<string, string>
+     */
     public static function query(?Branch $branch): array
     {
         return $branch !== null ? ['branch' => $branch->slug] : [];

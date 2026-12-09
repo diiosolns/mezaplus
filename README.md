@@ -4,9 +4,9 @@ Multi-tenant restaurant SaaS for **digital menus, permanent QR codes, promotiona
 built for restaurants in Tanzania (English/Swahili, TZS, Africa/Dar_es_Salaam). A mobile app may follow later;
 this repository is the web application.
 
-> Status: **Phases 01–11 merged** (latest: Phase 11 — Analytics, feedback and platform operations, PR #13,
-> `2ab348e`). **Phase 12 (QA, deployment and pilot readiness) is ready for review**, not merged; it is the last phase
-> of the SRS plan. Not deployed to production; the pilot has not started.
+> Status: **Phases 01–12 merged** — the MVP of the SRS plan is complete in code (latest: Phase 12 — QA, deployment
+> and pilot readiness, PR #16, `766772c`). Not deployed to production; the pilot has not started (see
+> [docs/pilot/readiness-report.md](docs/pilot/readiness-report.md)).
 > See [docs/PROJECT_STATUS.md](docs/PROJECT_STATUS.md).
 > Restaurants register on a plan with a 14-day trial; owners run a workspace at `/app/{slug}` (staff, roles,
 > branches with opening hours and tables, restaurant profile, branding, **menus with categories, an item library,
@@ -85,6 +85,7 @@ Tests run against real MySQL/MariaDB (database `mezaplus_testing`). The QR expor
 ```bash
 DB_USERNAME=... DB_PASSWORD=... php artisan test
 vendor/bin/pint --test
+vendor/bin/phpstan analyse        # Larastan level 5 (phpstan.neon)
 # the backup restore tests need an empty database named mezaplus_backup_verify (CI creates it); otherwise they skip
 npm run build
 ```

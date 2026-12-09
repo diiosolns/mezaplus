@@ -71,7 +71,7 @@ class FeedbackService
 
             $day = now()->setTimezone($tenant->timezone)->format('Y-m-d');
             $who = $customer !== null ? 'c:'.$customer->id : ($visitorId !== null ? 'v:'.$visitorId : null);
-            $dedupe = $who === null ? null : hash_hmac('sha256', 'feedback|'.$tenant->id.'|'.($branch?->id ?? 0).'|'.$day.'|'.$who, (string) config('app.key'));
+            $dedupe = $who === null ? null : hash_hmac('sha256', 'feedback|'.$tenant->id.'|'.($branch->id ?? 0).'|'.$day.'|'.$who, (string) config('app.key'));
 
             try {
                 $feedback = DB::transaction(function () use ($branch, $customer, $visitorId, $qr, $rating, $comment, $wantsReply, $locale, $dedupe): CustomerFeedback {
@@ -267,14 +267,14 @@ class FeedbackService
         $sent = 0;
         foreach ($memberships as $membership) {
             $user = $membership->user;
-            if ($user === null || ! $this->access->can($user, 'feedback.respond', $tenant, $branch)) {
+            if (! $this->access->can($user, 'feedback.respond', $tenant, $branch)) {
                 continue;
             }
             if ($branch === null && $this->access->branchIds($membership) !== null) {
                 continue; // restaurant-wide feedback goes to all-branch staff only
             }
             SendOperationalNotificationJob::dispatch(NotificationEvents::FEEDBACK_RECEIVED, $tenant->id, 'user', $user->id,
-                ['restaurant' => $tenant->name, 'branch' => $branch?->name ?? __('Whole restaurant'), 'rating' => $feedback->rating],
+                ['restaurant' => $tenant->name, 'branch' => $branch->name ?? __('Whole restaurant'), 'rating' => $feedback->rating],
                 route('tenant.feedback.show', ['tenant' => $tenant->slug, 'feedback' => $feedback->public_id]), 'Open feedback');
             if (++$sent >= 20) {
                 break;

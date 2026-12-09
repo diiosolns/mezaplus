@@ -25,7 +25,7 @@ class ModifierGroupService
     ) {}
 
     /**
-     * @param  array{name: string, translations?: array<string, ?string>, min_selection?: int|string, max_selection?: int|string, status?: string, options?: list<array<string, mixed>>}  $data
+     * @param  array{name?: ?string, translations?: array<string, ?string>, min_selection?: int|string, max_selection?: int|string, status?: string, options?: array<array-key, array<string, mixed>>}  $data
      */
     public function save(?ModifierGroup $group, array $data, User $actor): ModifierGroup
     {
@@ -92,7 +92,7 @@ class ModifierGroupService
     }
 
     /**
-     * @param  list<array<string, mixed>>  $input
+     * @param  array<array-key, array<string, mixed>>  $input
      * @return list<array{public_id: ?string, name: string, translations: ?array<string, string>, additional_price: string, status: OptionStatus}>
      */
     private function options(array $input, string $baseLocale): array

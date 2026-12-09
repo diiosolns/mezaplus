@@ -89,7 +89,7 @@ class LoyaltyReward extends Model
     public function valueSummary(): string
     {
         return match ($this->reward_type) {
-            RewardType::FreeItem => __('Free :item', ['item' => $this->item?->name ?? __('item')]),
+            RewardType::FreeItem => __('Free :item', ['item' => $this->item->name ?? __('item')]),
             RewardType::Fixed => __(':amount off', ['amount' => Money::format((string) $this->reward_value)]),
             RewardType::Percentage => $this->max_discount_amount !== null
                 ? __(':percent% off (up to :max)', ['percent' => rtrim(rtrim((string) $this->reward_value, '0'), '.'), 'max' => Money::format((string) $this->max_discount_amount)])

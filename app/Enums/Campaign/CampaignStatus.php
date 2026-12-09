@@ -15,7 +15,11 @@ enum CampaignStatus: string
     case Ended = 'ended';
     case Archived = 'archived';
 
-    /** Statuses that hold a place under campaigns.limit. @return list<self> */
+    /**
+     * Statuses that hold a place under campaigns.limit.
+     *
+     * @return list<self>
+     */
     public static function counted(): array
     {
         return [self::Scheduled, self::Active, self::Paused];

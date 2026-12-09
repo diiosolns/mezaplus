@@ -54,7 +54,7 @@ class ReportService
             }
             $date = CarbonImmutable::createFromFormat('!Y-m-d', $value, $tenant->timezone);
 
-            return $date === false || $date->format('Y-m-d') !== $value ? $default : $date;
+            return $date === null || $date->format('Y-m-d') !== $value ? $default : $date;
         };
         $to = $parse($input['to'] ?? null, $today);
         $from = $parse($input['from'] ?? null, $to->subDays(29));
@@ -80,7 +80,7 @@ class ReportService
         $requested = $this->branchIds($tenant, $input['branches'] ?? null);
 
         if ($requested === null) {
-            $branchIds = $allowed === null ? null : array_values($allowed);
+            $branchIds = $allowed;
         } else {
             $permitted = $allowed ?? $restaurantBranches;
             if (array_diff($requested, $permitted) !== []) {
@@ -142,7 +142,7 @@ class ReportService
     /**
      * Values per dimension (e.g. per campaign, QR code, item), largest first.
      *
-     * @return array<string, string> dimension id => value
+     * @return array<int|string, string> dimension id => value
      */
     public function breakdown(Tenant $tenant, ReportFilters $f, string $code, string $prefix, int $limit = 50): array
     {

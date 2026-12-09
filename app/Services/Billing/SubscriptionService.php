@@ -393,7 +393,7 @@ class SubscriptionService
             $from = $locked->status;
             $locked->status = $status;
             if ($status === SubscriptionStatus::Restricted) {
-                $locked->restricted_at = $at;
+                $locked->restricted_at = Carbon::instance($at);
             }
             $locked->save();
 
