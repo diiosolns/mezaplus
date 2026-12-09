@@ -2,7 +2,7 @@
 
 - **Base:** `main` @ `50a6bd0` (Phase 11 merged in PR #13; status and test fix in PRs #14 and #15)
 - **Branch:** `phase/12-qa-pilot` (head SHA reported at Gate A and in the PR)
-- **Status:** ready for review. Not pushed, not merged, not deployed. The pilot has not started.
+- **Status:** merged — PR [#16](https://github.com/diiosolns/mezaplus/pull/16), head `f255da4`, merge `766772c` (2026-12-09). Not deployed. The pilot has not started.
 
 Phase 12 is the last phase of the SRS delivery plan. After it is merged, the MVP is complete in code. Going live
 depends on the owner items in docs/pilot/blockers.md.
@@ -74,15 +74,11 @@ To roll back, run `php artisan migrate:rollback --step=1` and redeploy Phase 11.
 restore of the pre-upgrade backup.
 
 ## Open items for the owner
-- **Larastan** (decision 1) could not be installed because the development environment refuses Composer downloads
-  from GitHub. Choose one:
-  - allow those downloads and add it in this branch; or
-  - add it in a short CI-only follow-up.
-- **Proposed traceability exceptions** (docs/requirements-traceability.md), to approve or reject:
-  - privacy compliance cannot be certified without legal advice (B4);
-  - real iPhone/Safari and Android testing will happen at the first pilot site.
+- **Larastan** (decision 1): added after the merge in a follow-up (ADR-0022 §9).
+- **Traceability exceptions:** approved on 2026-12-09 (privacy compliance not certified without legal advice, B4;
+  real iPhone/Safari and Android testing at the first pilot site).
 - **Blockers B1–B14** (docs/pilot/blockers.md): hosting, SMTP, domain, legal, tax, payment gateway, SMS, pricing,
-  Swahili review, real devices, off-site backups and the pilot restaurants.
+  Swahili review, real devices, off-site backups and the pilot restaurants (B11 resolved).
 - No production deployment and no live charges or messages without separate approval.
 
 ## Local verification

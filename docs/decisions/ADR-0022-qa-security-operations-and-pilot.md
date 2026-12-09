@@ -1,7 +1,7 @@
 # ADR-0022: Quality assurance, security hardening, operations and pilot readiness
 
 - Status: Accepted. The owner approved the 8 Phase 12 decisions on 2026-12-08 ("approved all"). Decision 1
-  (Larastan) could not be carried out in the development environment; see §9.
+  (Larastan) followed after the Phase 12 merge; see §9.
 - Scope: SRS §12 (security and operational requirements), §13 (deployment and scheduled jobs), §14 (acceptance
   testing), §15 (pilot), §16 (outstanding decisions).
 
@@ -80,10 +80,17 @@ Hosting is cPanel without Redis or a persistent worker (ADR-0001). No new Compos
 
    Every other SRS job exists under its SRS name; `AggregateAnalyticsJob`/`GenerateDailyAnalyticsJob` and the cleanup
    jobs are listed in docs/deployment.md.
-9. **Static analysis.** Larastan at level 5 in CI was approved, but `composer require --dev larastan/larastan`
-   cannot download packages from GitHub in the development environment (HTTP 403 on archive downloads). It was not
-   worked around. Options for the owner: allow Composer's GitHub downloads in the environment, or add it in a
-   follow-up change that runs only in CI. Until then the code is checked by the test suite, Pint, and the review.
+9. **Static analysis.** Larastan 3 at level 5 (`phpstan.neon`: `app`, `config`, `database`, `routes`) runs in the CI
+   lint job. It was not in the Phase 12 PR because the development environment refuses Composer's archive downloads
+   from GitHub; after the merge the owner approved the follow-up. The three new packages were installed locally from
+   the same commits through `git` (the lock file pins those commits; CI downloads them normally).
+   - The first run found 140 findings. 66 came from one generic return type in `BelongsToTenant`, 10 from
+     one-line doc comments PHPStan could not read; the rest were redundant `?->`/`??`, too-narrow doc types,
+     unreachable `=== false` checks after `CarbonImmutable::createFromFormat` (Carbon 3 returns `null` or throws;
+     every caller validates the format first, so no user could trigger the exception), and helper methods that read
+     the database being treated as pure (`@phpstan-impure`).
+   - Fixed in code, not in a baseline. One documented exception in `phpstan.neon`: `BillingCycle` has one case, so
+     the cycle comparison in `SubscriptionPlan::priceFor()` is always true today; it stays for a future cycle.
 
 ## Consequences
 
