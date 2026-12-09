@@ -22,7 +22,7 @@
                 <form method="POST" action="{{ route('tenant.campaigns.resume', [$tenant, $campaign]) }}">@csrf<button type="submit" class="btn btn-success"><i class="ti ti-player-play me-1" aria-hidden="true"></i>{{ __('Resume') }}</button></form>
             @endif
             @if ($s->isPublished())
-                <form method="POST" action="{{ route('tenant.campaigns.end', [$tenant, $campaign]) }}" onsubmit="return confirm(@js(__('End this campaign now? This cannot be undone.')))">@csrf<button type="submit" class="btn btn-outline-danger">{{ __('End now') }}</button></form>
+                <form method="POST" action="{{ route('tenant.campaigns.end', [$tenant, $campaign]) }}" data-confirm="{{ __('End this campaign now? This cannot be undone.') }}">@csrf<button type="submit" class="btn btn-outline-danger">{{ __('End now') }}</button></form>
             @endif
         @endcan
         @can('archive', $campaign)

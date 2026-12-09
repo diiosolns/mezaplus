@@ -13,7 +13,7 @@
             @if ($customer->status === \App\Enums\Customer\CustomerStatus::Blocked)
                 <form method="POST" action="{{ route('tenant.customers.unblock', [$tenant, $customer]) }}">@csrf<button type="submit" class="btn btn-outline-success">{{ __('Unblock') }}</button></form>
             @else
-                <form method="POST" action="{{ route('tenant.customers.block', [$tenant, $customer]) }}" onsubmit="return confirm(@js(__('Block this customer? They are signed out and cannot claim offers or collect visits.')))">@csrf<button type="submit" class="btn btn-outline-danger">{{ __('Block') }}</button></form>
+                <form method="POST" action="{{ route('tenant.customers.block', [$tenant, $customer]) }}" data-confirm="{{ __('Block this customer? They are signed out and cannot claim offers or collect visits.') }}">@csrf<button type="submit" class="btn btn-outline-danger">{{ __('Block') }}</button></form>
             @endif
         @endif
     </div>

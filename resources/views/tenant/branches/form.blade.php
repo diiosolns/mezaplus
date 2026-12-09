@@ -77,7 +77,7 @@
                                 </form>
                             @endif
                             @if ($canDelete)
-                                <form method="POST" action="{{ route('tenant.branches.destroy', ['tenant' => $tenant, 'branch' => $branch]) }}" onsubmit="return confirm(@js(__('Delete this branch? This cannot be undone.')))">
+                                <form method="POST" action="{{ route('tenant.branches.destroy', ['tenant' => $tenant, 'branch' => $branch]) }}" data-confirm="{{ __('Delete this branch? This cannot be undone.') }}">
                                     @csrf @method('DELETE')
                                     <button type="submit" class="btn btn-outline-danger w-100">{{ __('Delete branch') }}</button>
                                 </form>

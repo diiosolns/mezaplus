@@ -25,6 +25,18 @@ class AuthenticationService
 
     public function attempt(LoginData $data): User
     {
+        $user = $this->verifyCredentials($data);
+        $this->login($user, $data->remember);
+
+        return $user;
+    }
+
+    /**
+     * Checks the password (throttled) without signing in, so the controller can ask for the
+     * second step first (ADR-0022 §1). Throws AuthenticationFailed.
+     */
+    public function verifyCredentials(LoginData $data): User
+    {
         $key = $data->throttleKey();
 
         if (RateLimiter::tooManyAttempts($key, self::MAX_ATTEMPTS)) {
@@ -51,10 +63,13 @@ class AuthenticationService
         }
 
         RateLimiter::clear($key);
-        $guard->login($user, $data->remember);
-
-        $user->forceFill(['last_login_at' => now()])->saveQuietly();
 
         return $user;
+    }
+
+    public function login(User $user, bool $remember): void
+    {
+        Auth::guard('web')->login($user, $remember);
+        $user->forceFill(['last_login_at' => now()])->saveQuietly();
     }
 }

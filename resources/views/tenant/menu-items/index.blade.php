@@ -72,7 +72,7 @@
                                         </form>
                                     @endif
                                     @if ($canDelete && $item->status === \App\Enums\Menu\MenuItemStatus::Archived)
-                                        <form method="POST" action="{{ route('tenant.menu-items.destroy', ['tenant' => $tenant, 'item' => $item]) }}" class="d-inline" onsubmit="return confirm(@js(__('Delete this item and its photos for good?')))">@csrf @method('DELETE')
+                                        <form method="POST" action="{{ route('tenant.menu-items.destroy', ['tenant' => $tenant, 'item' => $item]) }}" class="d-inline" data-confirm="{{ __('Delete this item and its photos for good?') }}">@csrf @method('DELETE')
                                             <button type="submit" class="btn btn-sm btn-ghost-danger">{{ __('Delete') }}</button>
                                         </form>
                                     @endif
@@ -101,7 +101,7 @@
                     <li class="list-group-item d-flex justify-content-between align-items-center">
                         <span>{{ $tag->label() }}</span>
                         @if ($canUpdate && ! $tag->is_default)
-                            <form method="POST" action="{{ route('tenant.dietary-tags.destroy', ['tenant' => $tenant, 'tag' => $tag]) }}" onsubmit="return confirm(@js(__('Delete this tag from all items?')))">@csrf @method('DELETE')
+                            <form method="POST" action="{{ route('tenant.dietary-tags.destroy', ['tenant' => $tenant, 'tag' => $tag]) }}" data-confirm="{{ __('Delete this tag from all items?') }}">@csrf @method('DELETE')
                                 <button type="submit" class="btn btn-sm btn-icon btn-ghost-danger" aria-label="{{ __('Delete :name', ['name' => $tag->label()]) }}"><i class="ti ti-x" aria-hidden="true"></i></button>
                             </form>
                         @endif

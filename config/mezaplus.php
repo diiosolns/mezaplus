@@ -51,5 +51,19 @@ return [
 
     'security' => [
         'hsts' => (bool) env('MEZAPLUS_HSTS', false),
+
+        // Content-Security-Policy (ADR-0022 §4). Staff and platform pages: 'enforce' (default,
+        // after a clean browser pass in Phase 12) or 'report' (browsers only report what
+        // would be blocked, to /csp-report). Use 'report' first after adding new front-end code.
+        'csp' => (bool) env('MEZAPLUS_CSP', true),
+        'csp_staff_mode' => env('MEZAPLUS_CSP_STAFF_MODE', 'enforce'),
+
+        // Proxies whose X-Forwarded-* headers are trusted (ADR-0022 §4): empty = none, a
+        // comma-separated list of IP addresses or ranges, or * behind a host's own proxy.
+        'trusted_proxies' => env('TRUSTED_PROXIES', ''),
+
+        // Two-step sign-in (ADR-0022 §1): optional for restaurant staff, required for anyone
+        // with platform access. Turning this off is for local development only.
+        'two_factor_required_for_platform' => (bool) env('MEZAPLUS_TWO_FACTOR_REQUIRED_FOR_PLATFORM', true),
     ],
 ];

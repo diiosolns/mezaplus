@@ -333,6 +333,26 @@ Still to come: `EnsureSubscriptionActive`, `EnsureFeatureEnabled` (Phase 04), `R
   (after commit; recipient a user who can sign in, or a customer with a verified address who is not erased; logged
   in `notification_logs` with a masked address), `OperationalMail`.
 
+## Security hardening and operations (Phase 12, ADR-0022)
+
+- **Two-step sign-in:** `Support\Security\Totp` (RFC 6238, no package) and `Services\Access\TwoFactorService`
+  (enrol, challenge under a row lock with replay protection, recovery codes as keyed hashes, disable, audited reset;
+  `mezaplus:two-factor:reset` as last resort). `AuthenticationService` is split into `verifyCredentials()` (throttled)
+  and `login()`; `LoginController` parks a pending sign-in in the regenerated session and
+  `TwoFactorChallengeController` completes it. `EnsureTwoFactorEnrolled` (`two-factor`) guards the platform routes and
+  is a Livewire persistent middleware next to `EnsurePlatformUser`.
+- **Backups:** `Services\Operations\BackupService` (mysqldump or a PHP export in one snapshot, media archive,
+  manifest with checksums, retention, `restoreInto()` for the restore check); `DatabaseBackupJob` (scheduler process,
+  daily) and `VerifyBackupJob` (weekly, only with a verify database); commands `backup:run|list|verify`.
+- **Logs:** `Support\Logging\RedactSensitiveData` is a tap on the `single` and `daily` channels; `LogSummaryService`
+  reads the newest log file for the health page.
+- **Headers:** `SecurityHeaders` adds the CSP with Vite's per-request nonce (Livewire reuses it) by area: portal
+  without `'unsafe-eval'`, staff enforced or report-only by config, marketing enforced; `/csp-report` logs reports.
+  Confirmations and auto-submit use `data-confirm` / `data-autosubmit` (`resources/js/forms.js`) instead of inline
+  handlers. Trusted proxies come from config (`AppServiceProvider`).
+- **Queue on cPanel:** the scheduler starts a short-lived `queue:work --stop-when-empty` every minute with
+  `withoutOverlapping`, so one cron entry runs everything.
+
 ## Front end
 
 - `resources/js/app.js` imports Tabler's bundled Bootstrap JS and registers the Alpine `themeSwitcher` component on

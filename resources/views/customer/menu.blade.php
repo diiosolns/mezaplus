@@ -8,7 +8,7 @@
 @if ($branch)<p class="small text-secondary mb-2"><i class="ti ti-map-pin" aria-hidden="true"></i> {{ $branch->name }}</p>@endif
 
 <div class="portal-sticky py-2" data-menu-nav>
-    <form role="search" class="mb-2" onsubmit="return false">
+    <form role="search" class="mb-2" data-no-submit>
         <label class="visually-hidden" for="menu-search">{{ __('Search the menu') }}</label>
         <input id="menu-search" type="search" class="form-control" placeholder="{{ __('Search the menu') }}" autocomplete="off" data-menu-search hidden>
     </form>

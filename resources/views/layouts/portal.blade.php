@@ -16,7 +16,7 @@
     @hasSection('description')<meta name="description" content="@yield('description')">@endif
     <title>@yield('title') · {{ $brand->displayName }}</title>
     @if ($brandTheme === 'auto')
-        <script>if (window.matchMedia && window.matchMedia('(prefers-color-scheme: dark)').matches) document.documentElement.setAttribute('data-bs-theme', 'dark');</script>
+        <script nonce="{{ \Illuminate\Support\Facades\Vite::cspNonce() }}">if (window.matchMedia && window.matchMedia('(prefers-color-scheme: dark)').matches) document.documentElement.setAttribute('data-bs-theme', 'dark');</script>
     @endif
     @if (file_exists(public_path('hot')) || file_exists(public_path('build/manifest.json')))
         @vite(['resources/css/app.css', 'resources/js/portal.js'])

@@ -32,6 +32,8 @@ Registration and middleware groups: `bootstrap/app.php`.
 | GET | `/verify-email/{id}/{hash}` | `verification.verify` | auth, active, signed, throttle:6,1 |
 | POST | `/email/verification-notification` | `verification.send` | auth, active, throttle:6,1 |
 | GET/POST | `/confirm-password` | `password.confirm` / `password.confirm.store` | auth, active (POST throttled) |
+| GET | `/two-factor-challenge` | `two-factor.challenge` | guest; only with a pending sign-in (password already checked, 5 minutes) — Phase 12 |
+| POST | `/two-factor-challenge` | `two-factor.challenge.store` | guest, `throttle:two-factor` (5/min per pending account and IP); 5 wrong codes end the pending sign-in |
 
 ## Onboarding (`web`, `active`)
 | Method | URI | Name | Notes |
@@ -51,8 +53,16 @@ Registration and middleware groups: `bootstrap/app.php`.
 | GET | `/account/profile` | `account.profile` | (unverified users may open it to fix their email) |
 | GET | `/account/restaurants` | `account.restaurants.index` | + `verified`; membership list / switcher |
 | POST | `/account/restaurants/{tenant}/switch` | `account.restaurants.switch` | + `verified`; `{tenant}` = slug, active membership required (404) |
+| GET | `/account/security` | `account.security` | + `password.confirm`; two-step sign-in status, set up, recovery codes (Phase 12) |
+| POST | `/account/security/two-factor` | `account.security.two-factor.start` | `throttle:auth`; password confirmed within 15 min; new secret kept in the session until confirmed |
+| POST | `/account/security/two-factor/confirm` | `account.security.two-factor.confirm` | as above; first code turns it on and shows 10 recovery codes once |
+| POST | `/account/security/two-factor/cancel` | `account.security.two-factor.cancel` | as above |
+| POST | `/account/security/two-factor/recovery-codes` | `account.security.two-factor.recovery-codes` | as above; replaces all recovery codes |
+| DELETE | `/account/security/two-factor` | `account.security.two-factor.disable` | as above; refused for platform users (required) |
 
-## Platform (`web`, `auth`, `active`, `verified`, `platform`; prefix `/platform`, names `platform.*`)
+## Platform (`web`, `auth`, `active`, `verified`, `platform`, `two-factor`; prefix `/platform`, names `platform.*`)
+Since Phase 12 the `two-factor` middleware sends platform users without two-step sign-in to `/account/security`
+(also on Livewire requests).
 | GET | `/platform/dashboard` | `platform.dashboard` |
 | GET | `/platform/settings` | `platform.settings.index` (Livewire `platform.contact-settings`) — `platform.settings.manage` |
 | GET | `/platform/tenants` | `platform.tenants.index` (Livewire `platform.tenant-table`) — `platform.tenants.view` |
@@ -66,6 +76,7 @@ Registration and middleware groups: `bootstrap/app.php`.
 | PATCH | `/platform/users/{user}/status` | `platform.users.status` — `platform.users.manage`; `status=active|suspended`, `reason` required to suspend; never self or a platform Owner |
 | POST | `/platform/users/{user}/roles` | `platform.users.roles.grant` — `platform.roles.manage`; `role=owner|administrator|support` |
 | DELETE | `/platform/users/{user}/roles/{roleCode}` | `platform.users.roles.revoke` — `platform.roles.manage`; last Owner refused |
+| DELETE | `/platform/users/{user}/two-factor` | `platform.users.two-factor.reset` — `platform.users.manage`; `two_factor_reason` required; never self; only an owner resets an owner; audited (Phase 12) |
 
 Phase 04 billing routes (ADR-0014). `{plan}` binds `subscription_plans.public_id`. `{billingSubscription}`, `{billingInvoice}` and `{billingPayment}` bind tenant-owned rows across restaurants by `public_id` (`AppServiceProvider`). Mutations use `throttle:billing` (10/min per user).
 
@@ -338,6 +349,7 @@ status. Further §09.2 routes arrive with their modules (Phases 03–11).
 
 ## System
 | GET | `/up` | Laravel health check |
+| POST | `/csp-report` | Content-Security-Policy violation reports (`portal` group: no session or CSRF; `throttle:csp-report` 20/min/IP; logged as `csp.violation`; answers 204) — Phase 12 |
 | any | Livewire endpoints (`/livewire-*/update`, assets) | registered by Livewire |
 | GET | `{fallback}` | 404 through the web stack (localized, themed error page) |
 

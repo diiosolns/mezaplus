@@ -13,6 +13,8 @@ use App\Jobs\Feedback\ApplyFeedbackRetentionJob;
 use App\Jobs\Loyalty\ExpireLoyaltyPointsJob;
 use App\Jobs\Loyalty\ExpireRewardClaimsJob;
 use App\Jobs\Loyalty\ReconcileLoyaltyJob;
+use App\Jobs\Operations\DatabaseBackupJob;
+use App\Jobs\Operations\VerifyBackupJob;
 use App\Jobs\Qr\CleanupExpiredVisitorSessionsJob;
 use App\Services\Platform\ScheduledTaskMonitor;
 use Illuminate\Console\Scheduling\Event;
@@ -49,6 +51,21 @@ Schedule::job(new AggregateAnalyticsJob)->hourlyAt(7)->withoutOverlapping()->nam
 Schedule::job(new GenerateDailyAnalyticsJob)->dailyAt('02:20')->withoutOverlapping()->name('analytics:daily');
 Schedule::job(new CleanupReportExportsJob)->hourlyAt(37)->withoutOverlapping()->name('analytics:cleanup-exports');
 Schedule::job(new ApplyFeedbackRetentionJob)->dailyAt('04:30')->withoutOverlapping()->name('feedback:retention');
+
+// Backups (SRS §13 DatabaseBackupJob, ADR-0022 §2). On the sync connection: they run inside
+// schedule:run, not the 40-second queue worker. The restore check runs only when configured.
+Schedule::job(new DatabaseBackupJob, null, 'sync')->dailyAt('01:40')->withoutOverlapping(120)->name('backups:daily');
+Schedule::job(new VerifyBackupJob, null, 'sync')->weeklyOn(0, '05:10')->withoutOverlapping(120)
+    ->when(fn () => (string) config('backup.verify_database') !== '')->name('backups:verify');
+
+// Queue worker for hosts without a persistent process (SRS §13, ADR-0022 §5): started every
+// minute by the scheduler (after the other tasks of that minute), never two at once (the mutex
+// lasts 2 minutes if a worker dies), and
+// stopped after 50 seconds. retry_after (DB_QUEUE_RETRY_AFTER, 90) stays above --timeout (40).
+if ((bool) config('operations.scheduled_queue_worker')) {
+    Schedule::command('queue:work database --stop-when-empty --max-time=50 --timeout=40 --tries=3 --sleep=3')
+        ->everyMinute()->withoutOverlapping(2)->name('queue:worker');
+}
 
 // Heartbeat (ADR-0021 §18): every scheduled task records when the scheduler queued it; the
 // queue worker records how it ended (AppServiceProvider). Tasks are listed in

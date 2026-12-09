@@ -33,7 +33,9 @@ return [
         'local' => [
             'driver' => 'local',
             'root' => storage_path('app/private'),
-            'serve' => true,
+            // Not served by URL (ADR-0022 §4): media and exports are served by controllers that
+            // check access; Laravel's signed /storage/{path} routes are not needed.
+            'serve' => false,
             'throw' => false,
             'report' => false,
         ],

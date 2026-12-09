@@ -13,10 +13,12 @@
 | 09 | Customer identity, verification and verified visits | `phase/09-customers` | **Merged** — PR [#10](https://github.com/diiosolns/mezaplus/pull/10), merge `86dca48` |
 | 10 | Points, visit stamps and rewards | `phase/10-loyalty` | **Merged** — PR [#12](https://github.com/diiosolns/mezaplus/pull/12), merge `6ed61cf` |
 | 11 | Analytics, feedback and platform operations | `phase/11-analytics` | **Merged** — PR [#13](https://github.com/diiosolns/mezaplus/pull/13), merge `2ab348e` |
-| 12 | QA, security, deployment, pilot | — | Not started (prerequisites: docs/phases/11/handover.md) |
+| 12 | QA, security, deployment, pilot readiness | `phase/12-qa-pilot` | **Ready for review** — not pushed or merged yet (Gate A pending) |
 
 Latest merge: `main` @ `2ab348e` (Phase 11, PR #13, merged 2026-12-08 with CI green on MySQL 8.0 and MariaDB 10.11).
-Phase 12 has not been started; its prerequisites and the owner decisions it needs are in docs/phases/11/handover.md.
+Since then `main` @ `50a6bd0` also holds PR #14 (Phase 11 status) and PR #15 (QR export test fix).
+Phase 12 is the last phase of the SRS plan: ready for review on `phase/12-qa-pilot` (base `50a6bd0`); see
+docs/phases/12/handover.md and docs/pilot/readiness-report.md. Not deployed to production; the pilot has not started.
 
 Merge metadata (PR URL, merge SHA) is recorded after the owner approves and the merge is verified on `origin/main`.
 
@@ -85,7 +87,16 @@ Merge metadata (PR URL, merge SHA) is recorded after the owner approves and the 
   https review links shown to everyone, feedback QR, six platform permissions, platform dashboard without customer
   data, announcements, text-only support with audited access, audit log screens, job heartbeat and failed jobs,
   EN/SW e-mail templates, staff activity, retention, screens).
-- Open: backups and their monitoring are Phase 12 (ADR-0021 §18).
+- Recorded for Phase 12 (approved 2026-12-08): ADR-0022 — the 8 QA and operations decisions (Larastan in CI,
+  TOTP two-step sign-in required for platform users, daily backups with weekly restore checks and monthly off-site
+  download, redacted 14-day logs, CSP enforced after a clean browser pass, local production-mode staging now and real
+  cPanel staging at deployment, Swahili guides pending native review, SRS job-name differences recorded). Decision 1
+  (Larastan) is blocked by the development environment; the owner chooses how to proceed.
+- Backups and their monitoring: delivered in Phase 12 (was open from ADR-0021 §18).
+- Open (Phase 12 review): approve or reject the proposed traceability exceptions (privacy compliance not certified;
+  real iPhone/Android testing at the first pilot site).
+- Open: pilot blockers B1–B14 in docs/pilot/blockers.md (hosting, SMTP, domain, legal, tax, gateway, SMS, pricing,
+  Swahili review, Larastan, real devices, off-site backups, pilot restaurants).
 - Open: loyalty honesty at the till depends on staff checking the receipt, as for visits (ADR-0020 Consequences).
 - Open: fraud at the till still depends on staff checking receipts (ADR-0018 Consequences); "one voucher per person"
   holds for verified-only offers (Phase 09), not for offers open to anyone.

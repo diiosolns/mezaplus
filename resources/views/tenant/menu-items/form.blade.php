@@ -28,7 +28,7 @@
                                             <button type="submit" class="btn btn-sm btn-ghost-primary">{{ __('Make main') }}</button>
                                         </form>
                                     @endunless
-                                    <form method="POST" action="{{ route('tenant.menu-items.images.destroy', ['tenant' => $tenant, 'item' => $item, 'image' => $image]) }}" onsubmit="return confirm(@js(__('Remove this photo?')))">@csrf @method('DELETE')
+                                    <form method="POST" action="{{ route('tenant.menu-items.images.destroy', ['tenant' => $tenant, 'item' => $item, 'image' => $image]) }}" data-confirm="{{ __('Remove this photo?') }}">@csrf @method('DELETE')
                                         <button type="submit" class="btn btn-sm btn-ghost-danger">{{ __('Remove') }}</button>
                                     </form>
                                 </div>

@@ -86,7 +86,7 @@
                 <div class="card-body">
                     @foreach ($transitions as $target)
                         <form method="POST" action="{{ route('platform.tenants.status', ['tenant' => $tenant->public_id]) }}" class="mb-3"
-                              onsubmit="return confirm(@js(__('Are you sure? This change is recorded in the audit log.')))">
+                              data-confirm="{{ __('Are you sure? This change is recorded in the audit log.') }}">
                             @csrf
                             @method('PATCH')
                             <input type="hidden" name="status" value="{{ $target->value }}">

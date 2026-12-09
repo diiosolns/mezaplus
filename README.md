@@ -5,7 +5,8 @@ built for restaurants in Tanzania (English/Swahili, TZS, Africa/Dar_es_Salaam). 
 this repository is the web application.
 
 > Status: **Phases 01–11 merged** (latest: Phase 11 — Analytics, feedback and platform operations, PR #13,
-> `2ab348e`). Phase 12 (QA, deployment and pilot) has not started.
+> `2ab348e`). **Phase 12 (QA, deployment and pilot readiness) is ready for review**, not merged; it is the last phase
+> of the SRS plan. Not deployed to production; the pilot has not started.
 > See [docs/PROJECT_STATUS.md](docs/PROJECT_STATUS.md).
 > Restaurants register on a plan with a 14-day trial; owners run a workspace at `/app/{slug}` (staff, roles,
 > branches with opening hours and tables, restaurant profile, branding, **menus with categories, an item library,
@@ -23,8 +24,10 @@ this repository is the web application.
 > their consent, and can download or delete their data. Members see their points or stamps and claim rewards on the
 > *Loyalty* page. Anyone can rate a visit and leave a comment from the portal or a feedback QR code. The platform
 > manages plans, subscriptions, invoices and manually confirmed payments, announcements, support tickets, the audit
-> log and job health; plan limits are enforced. There is **no payment gateway** and **no ordering**. Quality
-> assurance, deployment and the pilot are Phase 12 and are **not done yet**.
+> log and job health; plan limits are enforced. There is **no payment gateway** and **no ordering**. Phase 12 adds
+> two-step sign-in (required for platform users), nightly backups with a weekly restore check, redacted logs, a
+> strict Content-Security-Policy, a cPanel runbook rehearsed in production mode, and a pilot kit; the pilot itself
+> needs the owner's hosting, legal and restaurant decisions ([blockers](docs/pilot/blockers.md)).
 
 ## Stack
 
@@ -82,6 +85,7 @@ Tests run against real MySQL/MariaDB (database `mezaplus_testing`). The QR expor
 ```bash
 DB_USERNAME=... DB_PASSWORD=... php artisan test
 vendor/bin/pint --test
+# the backup restore tests need an empty database named mezaplus_backup_verify (CI creates it); otherwise they skip
 npm run build
 ```
 
@@ -90,6 +94,13 @@ npm run build
 - [Architecture](docs/architecture.md) · [Database schema](docs/database/schema.md) · [Routes](docs/routes.md)
 - [Permissions](docs/permissions.md) · [Configuration](docs/configuration.md) · [Deployment (cPanel)](docs/deployment.md)
 - [Requirements traceability](docs/requirements-traceability.md) · [Decisions (ADRs)](docs/decisions/)
-- [Administrator guide](docs/guides/admin-guide.md) · [Changelog](CHANGELOG.md)
+- [Administrator guide](docs/guides/admin-guide.md) · quick guides for [restaurant staff](docs/guides/restaurant-quick-guide.en.md)
+  ([Kiswahili](docs/guides/restaurant-quick-guide.sw.md)) and [platform administrators](docs/guides/platform-quick-guide.en.md)
+  ([Kiswahili](docs/guides/platform-quick-guide.sw.md)) · [Changelog](CHANGELOG.md)
+- Operations: [backups](docs/operations/backups.md) · [monitoring](docs/operations/monitoring.md) ·
+  [retention](docs/operations/retention.md) · [incident response](docs/operations/incident-response.md)
+- Pilot: [readiness report](docs/pilot/readiness-report.md) · [blockers](docs/pilot/blockers.md) ·
+  [checklist](docs/pilot/pilot-checklist.md) · [training](docs/pilot/training.md) ·
+  [acceptance sign-off](docs/pilot/acceptance-signoff.md) · [release notes](docs/pilot/release-notes.md)
 - Phase records: [docs/phases/](docs/phases/)
 - Specification reference: [docs/specifications/](docs/specifications/README.md)

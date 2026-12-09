@@ -37,6 +37,18 @@ MAIL_MAILER=smtp           # with MAIL_HOST/PORT/USERNAME/PASSWORD/FROM_ADDRESS
 | `MEZAPLUS_CONTACT_EMAIL` | `support@mezaplus.nizybit.pw` | Seed value for the public support email |
 | `MEZAPLUS_PASSWORD_CHECK_COMPROMISED` | `false` | Check new passwords against Have I Been Pwned (needs outbound HTTPS) |
 | `MEZAPLUS_HSTS` | `false` | Send `Strict-Transport-Security` on HTTPS responses |
+| `MEZAPLUS_CSP` | `true` | Send a Content-Security-Policy with a per-request nonce on every page (ADR-0022 §4) |
+| `MEZAPLUS_CSP_STAFF_MODE` | `enforce` | Staff, account and platform pages: `enforce` or `report` (browsers only report to `/csp-report`). Use `report` first after adding front-end code. The customer portal and marketing pages are always enforced |
+| `TRUSTED_PROXIES` | empty | Proxies whose `X-Forwarded-*` headers are trusted: empty = none, comma-separated IPs/CIDR ranges, or `*` when every request passes through the host's proxy |
+| `MEZAPLUS_TWO_FACTOR_REQUIRED_FOR_PLATFORM` | `true` | Users with platform access must set up two-step sign-in. `false` only for local development (the test suite sets it) |
+| `BACKUP_PATH` | `storage/backups` | Folder for backups; must not be web-accessible |
+| `BACKUP_METHOD` | `auto` | `auto` (mysqldump when present, else PHP export), `mysqldump` or `php` |
+| `BACKUP_MYSQLDUMP_PATH` | `mysqldump` | Path to the mysqldump binary |
+| `BACKUP_KEEP_DAYS` | `14` | Days backups are kept |
+| `BACKUP_KEEP_MIN` | `3` | The newest backups that are never deleted, whatever their age |
+| `BACKUP_VERIFY_DATABASE` | empty | A separate, empty database used by `backup:verify` (weekly on Sundays when set). Its tables are dropped and recreated; never the live database |
+| `LOG_DAILY_DAYS` | `14` | Days of daily log files kept (`storage/logs/laravel-YYYY-MM-DD.log`); lines are redacted |
+| `QUEUE_WORKER_FROM_SCHEDULER` | `true` | The scheduler starts `queue:work --stop-when-empty` every minute without overlap (cPanel). `false` where a supervised worker runs |
 | `MEDIA_DISK` | `local` | Private disk for restaurant images (`storage/app/private`). Never a public disk; files are served only through the authorised media route (ADR-0015) |
 | `MEDIA_MAX_UPLOAD_KB` | `5120` | Largest image upload in kilobytes (5 MB). PHP's `upload_max_filesize` and `post_max_size` must be at least this |
 | `RESTAURANT_DEFAULT_CURRENCY` | `TZS` | Default currency for new restaurants (`config/restaurant.php`) |
@@ -125,3 +137,12 @@ without a saved template the built-in text is used. Per restaurant, `tenant_sett
   user (`AppServiceProvider`).
 - `config/navigation.php`: workspace navigation items with required abilities.
 - `config/livewire.php`: class-based components, brand progress-bar colour.
+
+## Fixed security and backup values (Phase 12)
+- Two-step sign-in: 6-digit codes, 30-second steps, ±1 step, 10 recovery codes, pending sign-in 5 minutes, 5 wrong
+  codes end it, `throttle:two-factor` 5 per minute; changes need a password confirmed within 15 minutes.
+- `throttle:csp-report` 20 reports per minute per IP.
+- Backups: daily 01:40, restore check Sundays 05:10, "stale" after 26 hours (`config/backup.php`); `sessions`, `cache`,
+  `cache_locks`, `jobs` and `job_batches` are saved without rows.
+- The private `local` disk is not served by URL (`config/filesystems.php`, `serve => false`).
+

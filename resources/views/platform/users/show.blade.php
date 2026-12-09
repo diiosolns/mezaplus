@@ -33,6 +33,29 @@
         </div>
 
         <div class="card mt-3">
+            <div class="card-header"><h2 class="card-title">{{ __('Two-step sign-in') }}</h2></div>
+            <div class="card-body">
+                @if ($twoFactorEnabled)
+                    <span class="badge bg-green-lt">{{ __('On') }}</span>
+                @else
+                    <span class="badge bg-secondary-lt">{{ __('Off') }}</span>
+                @endif
+            </div>
+            @if ($twoFactorEnabled && $canResetTwoFactor)
+                <div class="card-footer">
+                    <form method="POST" action="{{ route('platform.users.two-factor.reset', $user) }}" novalidate>
+                        @csrf @method('DELETE')
+                        <p class="text-secondary small">{{ __('Only for someone who lost their phone and recovery codes, after checking who they are by phone or in person. They will set it up again at their next sign-in.') }}</p>
+                        <label class="form-label required" for="two_factor_reason">{{ __('Reason') }}</label>
+                        <input id="two_factor_reason" name="two_factor_reason" class="form-control mb-2 @error('two_factor_reason') is-invalid @enderror" maxlength="255" required>
+                        @error('two_factor_reason')<div class="invalid-feedback mb-2">{{ $message }}</div>@enderror
+                        <button type="submit" class="btn btn-outline-danger w-100">{{ __('Reset two-step sign-in') }}</button>
+                    </form>
+                </div>
+            @endif
+        </div>
+
+        <div class="card mt-3">
             <div class="card-header"><h2 class="card-title">{{ __('Platform roles') }}</h2></div>
             <div class="list-group list-group-flush">
                 @forelse ($platformRoles as $role)

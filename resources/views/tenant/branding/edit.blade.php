@@ -25,7 +25,7 @@
                         <button type="submit" class="btn btn-primary mt-3">{{ __('Upload') }}</button>
                     </form>
                     @if ($image)
-                        <form method="POST" action="{{ route('tenant.branding.image.destroy', ['tenant' => $tenant, 'purpose' => $purpose]) }}" class="mt-2" onsubmit="return confirm(@js(__('Remove this image?')))">
+                        <form method="POST" action="{{ route('tenant.branding.image.destroy', ['tenant' => $tenant, 'purpose' => $purpose]) }}" class="mt-2" data-confirm="{{ __('Remove this image?') }}">
                             @csrf @method('DELETE')
                             <button type="submit" class="btn btn-link text-danger px-0">{{ __('Remove image') }}</button>
                         </form>

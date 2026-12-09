@@ -1,5 +1,6 @@
 <?php
 
+use App\Http\Controllers\CspReportController;
 use App\Http\Controllers\Customer\AccountController;
 use App\Http\Controllers\Customer\FeedbackController;
 use App\Http\Controllers\Customer\LoyaltyController;
@@ -18,6 +19,10 @@ use Illuminate\Support\Facades\Route;
 | Every POST carries its own signed, single-use token bound to a nonce cookie and is checked
 | for a same-site Origin (OfferController, AccountController), with stricter rate limits.
 */
+
+// Content-Security-Policy violation reports (ADR-0022 §4): posted by browsers without a
+// token; this group has no session or CSRF. Throttled; logged as a short, redacted summary.
+Route::post('/csp-report', CspReportController::class)->middleware('throttle:csp-report')->name('csp-report');
 
 Route::get('/q/{token}', QrScanController::class)->middleware('throttle:qr-scan')->where('token', '[0-9A-Za-z]{1,64}')->name('customer.qr');
 

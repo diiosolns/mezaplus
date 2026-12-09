@@ -68,14 +68,14 @@
                         <div class="small">{{ $reward->valueSummary() }}</div>
                         @if ($reward->description)<div class="small text-secondary">{{ $reward->description }}</div>@endif
                     </div>
-                    <span class="badge bg-brand-lt text-nowrap">{{ $unit->format($reward->required_units) }}</span>
+                    <span class="badge bg-primary-lt text-nowrap">{{ $unit->format($reward->required_units) }}</span>
                 </div>
                 @if ($left === 0)
                     <p class="small text-secondary mt-2 mb-0">{{ __('This reward has run out.') }}</p>
                 @elseif ($account)
                     @if ($balance >= $reward->required_units)
                         <form method="POST" action="{{ route('customer.loyalty.claim.store', ['restaurant' => $tenant->slug, 'reward' => $reward->public_id] + $query) }}" class="mt-2"
-                              onsubmit="return confirm(@js(__('Use :units for this reward? You get a code valid for :days days.', ['units' => $unit->format($reward->required_units), 'days' => $reward->validity_days])))">
+                              data-confirm="{{ __('Use :units for this reward? You get a code valid for :days days.', ['units' => $unit->format($reward->required_units), 'days' => $reward->validity_days]) }}">
                             <input type="hidden" name="form_token" value="{{ $tokens['claim'] }}">
                             <input type="hidden" name="idempotency_key" value="{{ $claimKey }}">
                             <button type="submit" class="btn btn-brand btn-sm">{{ __('Get this reward') }}</button>

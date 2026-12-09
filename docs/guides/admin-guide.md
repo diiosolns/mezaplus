@@ -1,4 +1,10 @@
-# Administrator guide (Phases 01–10)
+# Administrator guide (Phases 01–12)
+
+Short task guides in English and Swahili: [restaurant staff](restaurant-quick-guide.en.md) ·
+[wafanyakazi wa mgahawa](restaurant-quick-guide.sw.md) · [platform administrators](platform-quick-guide.en.md) ·
+[wasimamizi wa jukwaa](platform-quick-guide.sw.md). Operations: [backups](../operations/backups.md),
+[monitoring](../operations/monitoring.md), [retention](../operations/retention.md),
+[incidents](../operations/incident-response.md).
 
 ## Create the first platform administrator
 1. On the server: `php artisan mezaplus:create-platform-admin` — enter name, email and a password (≥10 characters
@@ -432,7 +438,9 @@ portal page or from a **Feedback QR code**. Feedback works on every plan.
   restaurant user.
 - **Audit log:** every entry, filterable by restaurant address, action, person and dates.
 - **Health:** each scheduled task with when it was last queued and finished; *Overdue* means it has not succeeded
-  within twice its interval plus 10 minutes — check that the two cron jobs (scheduler and queue worker) are running.
+  within twice its interval plus 10 minutes — check that the scheduler cron job runs (since Phase 12 it also starts the
+  queue worker). Since Phase 12 it also shows the **newest backup** (red when older than a day), the **errors of the
+  last 24 hours** with the latest five (personal data already masked) and the weekly restore check.
   It also shows waiting jobs and **failed jobs** (never their contents). Platform owners can **Retry** or **Delete**
   a failed job; both are recorded in the audit log.
 - **E-mail templates:** **Settings → E-mail templates** edits the subject and text of the four operational e-mails
@@ -440,6 +448,29 @@ portal page or from a **Feedback QR code**. Feedback works on every plan.
 - **Rebuilding figures:** after restoring data or fixing a bug, run
   `php artisan analytics:rebuild 2026-11-01 2026-11-30 --tenant=restaurant-address` (all restaurants without
   `--tenant`). Days older than 90 days get fewer unique visitors, because visitor ids are deleted after 90 days.
+
+## Two-step sign-in (everyone; required for platform users)
+![Two-step sign-in required](../phases/12/screenshots/platform-two-factor-required.png)
+
+- **Turn it on:** account menu → **Security** (you confirm your password) → **Set up two-step sign-in**. Scan the QR
+  code with an authenticator app (Google Authenticator, Microsoft Authenticator, Aegis, 1Password …) or type the key,
+  enter the 6-digit code and **Turn on**.
+- **Recovery codes:** 10 codes are shown **once**. Print them or keep them in a password manager. Each works once
+  instead of a phone code. **New recovery codes** replaces all of them.
+- **Signing in:** password first, then the 6-digit code from the app (or a recovery code). After 5 wrong codes you
+  start again with the password.
+- **Platform users** (owner, administrator, support) must set it up: at the next sign-in they are taken to the Security
+  page and cannot open Platform administration until it is on. They cannot turn it off.
+- **Restaurant staff** may turn it on or off for themselves.
+- **Lost phone and codes:** a platform administrator opens **Users → (user)**, checks the person's identity by phone or
+  in person, and uses **Reset two-step sign-in** with a reason (recorded in the audit log). Only a platform owner can
+  reset another owner. If the only owner is locked out, the server command
+  `php artisan mezaplus:two-factor:reset email --reason="…"` does it (docs/operations/incident-response.md).
+
+## Backups (platform owner)
+A backup of the database and restaurant images is taken every night at 01:40 and kept 14 days on the server. Check it
+on **Health**, download one copy a month to a safe place, and keep `APP_KEY` in a password manager. Commands, restore
+steps and the monthly routine: [backups.md](../operations/backups.md).
 
 ## Language and theme
 Visitors switch language (EN/SW) and theme (light/dark/system) from the top bar; signed-in users' choices are saved

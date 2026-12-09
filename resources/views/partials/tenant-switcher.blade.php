@@ -4,8 +4,8 @@
 @endphp
 @if ($switcherMemberships->isNotEmpty() || $currentTenant)
     <div class="nav-item dropdown me-auto">
-        <a href="#" class="nav-link dropdown-toggle" data-bs-toggle="dropdown" data-testid="tenant-switcher" aria-label="{{ __('Switch restaurant') }}">
-            <i class="ti ti-building-store me-1" aria-hidden="true"></i>
+        <a href="#" class="nav-link dropdown-toggle" data-bs-toggle="dropdown" data-testid="tenant-switcher">
+            <i class="ti ti-building-store me-1" aria-hidden="true"></i><span class="visually-hidden">{{ __('Switch restaurant') }}: </span>
             <span class="text-truncate" style="max-width: 14rem">{{ $currentTenant?->name ?? __('My restaurants') }}</span>
         </a>
         <div class="dropdown-menu">

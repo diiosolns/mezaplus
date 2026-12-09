@@ -30,13 +30,13 @@
                     <button type="submit" class="btn btn-outline-primary">{{ __('Restore') }}</button>
                 </form>
             @else
-                <form method="POST" action="{{ route('tenant.menus.transition', ['tenant' => $tenant, 'menu' => $menu, 'action' => 'archive']) }}" class="d-inline" onsubmit="return confirm(@js(__('Archive this menu? Customers will no longer see it.')))">@csrf
+                <form method="POST" action="{{ route('tenant.menus.transition', ['tenant' => $tenant, 'menu' => $menu, 'action' => 'archive']) }}" class="d-inline" data-confirm="{{ __('Archive this menu? Customers will no longer see it.') }}">@csrf
                     <button type="submit" class="btn btn-outline-secondary">{{ __('Archive') }}</button>
                 </form>
             @endif
         @endif
         @if ($canDelete && $status !== \App\Enums\Tenancy\MenuStatus::Published)
-            <form method="POST" action="{{ route('tenant.menus.destroy', ['tenant' => $tenant, 'menu' => $menu]) }}" class="d-inline" onsubmit="return confirm(@js(__('Delete this menu and its categories? Items stay in your item library.')))">@csrf @method('DELETE')
+            <form method="POST" action="{{ route('tenant.menus.destroy', ['tenant' => $tenant, 'menu' => $menu]) }}" class="d-inline" data-confirm="{{ __('Delete this menu and its categories? Items stay in your item library.') }}">@csrf @method('DELETE')
                 <button type="submit" class="btn btn-outline-danger">{{ __('Delete') }}</button>
             </form>
         @endif

@@ -30,6 +30,8 @@
         <env name="APP_LOCALE" value="en"/>
         <env name="MEZAPLUS_PLATFORM_OWNER_EMAILS" value=""/>
         <env name="MEZAPLUS_PASSWORD_CHECK_COMPROMISED" value="false"/>
+        <!-- Two-step sign-in for platform users is tested on its own (TwoFactorTest). -->
+        <env name="MEZAPLUS_TWO_FACTOR_REQUIRED_FOR_PLATFORM" value="false"/>
         <env name="DB_URL" value=""/>
         <env name="MAIL_MAILER" value="array"/>
         <env name="QUEUE_CONNECTION" value="sync"/>

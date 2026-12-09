@@ -21,7 +21,7 @@
                     <input type="hidden" name="status" value="{{ $table->status->value === 'active' ? 'inactive' : 'active' }}">
                     <button type="submit" class="btn w-100 {{ $table->status->value === 'active' ? 'btn-outline-warning' : 'btn-outline-success' }}">{{ $table->status->value === 'active' ? __('Deactivate table') : __('Activate table') }}</button>
                 </form>
-                <form method="POST" action="{{ route('tenant.branches.tables.destroy', ['tenant' => $tenant, 'branch' => $branch, 'table' => $table]) }}" onsubmit="return confirm(@js(__('Delete this table? This cannot be undone.')))">
+                <form method="POST" action="{{ route('tenant.branches.tables.destroy', ['tenant' => $tenant, 'branch' => $branch, 'table' => $table]) }}" data-confirm="{{ __('Delete this table? This cannot be undone.') }}">
                     @csrf @method('DELETE')
                     <button type="submit" class="btn btn-outline-danger w-100">{{ __('Delete table') }}</button>
                 </form>

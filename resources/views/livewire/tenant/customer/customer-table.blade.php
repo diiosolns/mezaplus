@@ -22,7 +22,7 @@
             <tbody>
                 @forelse ($customers as $customer)
                     <tr wire:key="c-{{ $customer->public_id }}">
-                        <td><a href="{{ route('tenant.customers.show', [app(\App\Support\TenantContext::class)->tenant(), $customer]) }}">{{ $customer->name ?? __('No name') }}</a></td>
+                        <td><a href="{{ route('tenant.customers.show', [app(\App\Support\TenantContext::class)->tenant(), $customer]) }}">{{ filled($customer->name) ? $customer->name : __('No name') }}</a></td>
                         <td class="small text-secondary">
                             @if ($fullContact)
                                 {{ collect([$customer->phone(), $customer->email()])->filter()->implode(' · ') ?: '—' }}

@@ -73,7 +73,7 @@
                                     @endcan
                                     @can('deactivate', $code)
                                         <form method="POST" action="{{ route('tenant.qr-codes.status', ['tenant' => $tenant, 'qr' => $code]) }}" class="d-inline"
-                                              @if ($code->isActive()) onsubmit="return confirm(@js(__('Deactivate this QR code? Printed copies will show a “not available” page.')))" @endif>
+                                              @if ($code->isActive()) data-confirm="{{ __('Deactivate this QR code? Printed copies will show a “not available” page.') }}" @endif>
                                             @csrf @method('PATCH')
                                             <input type="hidden" name="active" value="{{ $code->isActive() ? 0 : 1 }}">
                                             <button type="submit" class="btn btn-sm {{ $code->isActive() ? 'btn-ghost-danger' : 'btn-ghost-success' }}">{{ $code->isActive() ? __('Deactivate') : __('Activate') }}</button>
