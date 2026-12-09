@@ -81,7 +81,7 @@ final class PdfDocument
     public function addJpeg(string $bytes): string
     {
         $info = @getimagesizefromstring($bytes);
-        if ($info === false || ($info[2] ?? null) !== IMAGETYPE_JPEG) {
+        if ($info === false || $info[2] !== IMAGETYPE_JPEG) {
             throw new InvalidArgumentException('Only JPEG images can be embedded.');
         }
 

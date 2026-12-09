@@ -122,6 +122,7 @@ class MenuController extends Controller
                 'unpublish' => $this->menus->unpublish($menu, $request->user()),
                 'archive' => $this->menus->archive($menu, $request->user()),
                 'restore' => $this->menus->restore($menu, $request->user()),
+                default => abort(404),
             };
         } catch (MenuRuleViolation $e) {
             return back()->with('error', $e->getMessage());

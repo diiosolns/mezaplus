@@ -172,7 +172,7 @@ class LoyaltyEarningService
         $rows = LoyaltyTransaction::query()->where('source_type', LoyaltyTransaction::SOURCE_VISIT)->where('source_id', $visit->id)
             ->whereIn('transaction_type', [TransactionType::Earn->value, TransactionType::Bonus->value])->get();
         $program ??= LoyaltyProgram::query()->whereIn('status', [ProgramStatus::Active->value, ProgramStatus::Paused->value])->first();
-        $unit = $rows->first()?->unit_type ?? $program?->unit() ?? ProgramType::Points->unit();
+        $unit = $rows->first()->unit_type ?? $program?->unit() ?? ProgramType::Points->unit();
         $account = $rows->first() !== null ? LoyaltyAccount::query()->find($rows->first()->account_id) : null;
 
         return new EarningResult(

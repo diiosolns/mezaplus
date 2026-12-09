@@ -34,7 +34,7 @@ class AuditLogQuery
             $value = $filters[$key] ?? null;
             if (is_string($value) && preg_match('/^\d{4}-\d{2}-\d{2}$/', $value) === 1) {
                 $day = CarbonImmutable::createFromFormat('!Y-m-d', $value, $timezone);
-                if ($day !== false) {
+                if ($day !== null) {
                     $q->where('occurred_at', $op, ($key === 'to' ? $day->addDay() : $day)->utc());
                 }
             }

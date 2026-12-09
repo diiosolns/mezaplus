@@ -35,7 +35,7 @@ class AnalyticsService
     public function aggregateDaily(Tenant $tenant, string $date): int
     {
         $day = CarbonImmutable::createFromFormat('!Y-m-d', $date, $tenant->timezone);
-        if ($day === false || $day->format('Y-m-d') !== $date) {
+        if ($day === null || $day->format('Y-m-d') !== $date) {
             throw new \InvalidArgumentException("Invalid date {$date}");
         }
         $from = $day->startOfDay()->utc();

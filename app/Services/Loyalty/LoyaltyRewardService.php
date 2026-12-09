@@ -354,6 +354,7 @@ class LoyaltyRewardService
         });
     }
 
+    /** @phpstan-impure Reads rows that another request may have written. */
     private function claimReplay(string $key, Customer $customer, LoyaltyReward $reward): ?ClaimResult
     {
         $existing = LoyaltyRewardClaim::query()->where('idempotency_key', $key)->first();
@@ -368,6 +369,7 @@ class LoyaltyRewardService
         return new ClaimResult($existing, true);
     }
 
+    /** @phpstan-impure Reads rows that another request may have written. */
     private function redemptionReplay(string $key, LoyaltyRewardClaim $claim): ?LoyaltyRewardRedemption
     {
         $existing = LoyaltyRewardRedemption::query()->where('idempotency_key', $key)->first();

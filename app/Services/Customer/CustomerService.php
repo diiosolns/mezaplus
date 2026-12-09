@@ -258,7 +258,11 @@ class CustomerService
         return $query->where('name', 'like', str_replace(['\\', '%', '_'], ['\\\\', '\\%', '\\_'], mb_substr($term, 0, 80)).'%');
     }
 
-    /** The verified channels of the customer, for display. @return list<VerificationChannel> */
+    /**
+     * The verified channels of the customer, for display.
+     *
+     * @return list<VerificationChannel>
+     */
     public function verifiedChannels(Customer $customer): array
     {
         return array_values(array_filter([

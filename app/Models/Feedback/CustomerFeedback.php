@@ -67,21 +67,25 @@ class CustomerFeedback extends Model
         return 'public_id';
     }
 
+    /** @return BelongsTo<Branch, $this> */
     public function branch(): BelongsTo
     {
         return $this->belongsTo(Branch::class);
     }
 
+    /** @return BelongsTo<Customer, $this> */
     public function customer(): BelongsTo
     {
         return $this->belongsTo(Customer::class);
     }
 
+    /** @return BelongsTo<User, $this> */
     public function hiddenBy(): BelongsTo
     {
         return $this->belongsTo(User::class, 'hidden_by');
     }
 
+    /** @return HasMany<FeedbackResponse, $this> */
     public function responses(): HasMany
     {
         return $this->hasMany(FeedbackResponse::class, 'feedback_id')->orderBy('id');

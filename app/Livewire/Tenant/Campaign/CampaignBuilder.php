@@ -117,7 +117,7 @@ class CampaignBuilder extends Component
         $campaign->load(['reward.rewardItem', 'rules', 'schedules', 'limits', 'branches', 'menuItems', 'categories']);
         $this->campaignPublicId = $campaign->public_id;
         $this->status = $campaign->status->value;
-        $this->locked = $campaign->status !== CampaignStatus::Draft && (($campaign->limits?->claimed_count ?? 0) > 0 || $campaign->coupons()->exists());
+        $this->locked = $campaign->status !== CampaignStatus::Draft && (($campaign->limits->claimed_count ?? 0) > 0 || $campaign->coupons()->exists());
         $this->name = $campaign->name;
         $this->title = $campaign->title;
         $this->description = (string) $campaign->description;

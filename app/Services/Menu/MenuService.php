@@ -47,7 +47,7 @@ class MenuService
         private readonly PublishReadinessService $readiness,
     ) {}
 
-    /** @param  array{name: string, description?: ?string, translations?: array<string, array<string, ?string>>}  $data */
+    /** @param  array{name?: ?string, description?: ?string, translations?: array<string, array<string, ?string>>}  $data */
     public function create(array $data, User $actor): Menu
     {
         $tenant = $this->context->tenantOrFail('create menu');
@@ -78,7 +78,7 @@ class MenuService
         }
     }
 
-    /** @param  array{name: string, description?: ?string, translations?: array<string, array<string, ?string>>}  $data */
+    /** @param  array{name?: ?string, description?: ?string, translations?: array<string, array<string, ?string>>}  $data */
     public function update(Menu $menu, array $data, User $actor): Menu
     {
         $tenant = $this->context->tenantOrFail('update menu');

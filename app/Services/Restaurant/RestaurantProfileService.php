@@ -202,6 +202,7 @@ class RestaurantProfileService
         return match ($purpose) {
             MediaPurpose::Logo => 'logo_media_id',
             MediaPurpose::Cover => 'cover_media_id',
+            default => throw new \InvalidArgumentException('Only the logo and cover are profile images.'),
         };
     }
 

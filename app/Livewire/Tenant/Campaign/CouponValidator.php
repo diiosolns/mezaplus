@@ -204,7 +204,11 @@ class CouponValidator extends Component
         return true;
     }
 
-    /** Branches where the member may check vouchers. @return Collection<int, Branch> */
+    /**
+     * Branches where the member may check vouchers.
+     *
+     * @return Collection<int, Branch>
+     */
     private function branches(): Collection
     {
         $access = app(TenantAccessService::class);

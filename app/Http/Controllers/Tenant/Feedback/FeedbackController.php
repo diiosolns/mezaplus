@@ -34,7 +34,7 @@ class FeedbackController extends Controller
 
         $list = $this->feedback->visibleTo($request->user(), $tenant)->with(['branch', 'customer'])
             ->when($status !== null, fn ($q) => $q->where('status', $status->value), fn ($q) => $q->whereNotIn('status', [FeedbackStatus::Hidden->value, FeedbackStatus::Archived->value]))
-            ->when($rating !== false && $rating !== null, fn ($q) => $q->where('rating', $rating))
+            ->when($rating !== false, fn ($q) => $q->where('rating', $rating))
             ->when($branch !== null, fn ($q) => $q->where('branch_id', $branch->id))
             ->latest('submitted_at')->latest('id')->paginate(25)->withQueryString();
 

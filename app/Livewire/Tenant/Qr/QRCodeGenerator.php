@@ -196,7 +196,12 @@ class QRCodeGenerator extends Component
         return QrCode::query()->with(['branch', 'table', 'campaign'])->where('public_id', (string) $this->codePublicId)->firstOrFail();
     }
 
-    /** Active branches the member may create codes for. @return Collection<int, Branch> */
+    /**
+     * Active branches the member may create codes for.
+     *
+     * @return Collection<int, Branch>
+     */
+    /** @return Collection<int, Branch> */
     private function branches(): Collection
     {
         $ids = Gate::getPolicyFor(QrCode::class)->visibleBranchIds(auth()->user());

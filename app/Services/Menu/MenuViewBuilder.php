@@ -11,7 +11,6 @@ use App\Models\Menu\MenuItem;
 use App\Models\Menu\MenuItemCategory;
 use App\Models\Tenancy\Branch;
 use App\Support\Money;
-use Illuminate\Database\Eloquent\Model;
 
 /**
  * Builds what a customer sees of one menu, for one branch and language (ADR-0016): visible
@@ -129,7 +128,7 @@ class MenuViewBuilder
     }
 
     /** @return array{0: string, 1: ?string} name and description in $locale, else the base language */
-    private function translated(Model $model, string $locale): array
+    private function translated(Menu|MenuCategory|MenuItem $model, string $locale): array
     {
         $translation = $model->translations->firstWhere('locale', $locale);
 

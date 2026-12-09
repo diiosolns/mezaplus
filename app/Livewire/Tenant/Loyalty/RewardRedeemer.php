@@ -159,7 +159,11 @@ class RewardRedeemer extends Component
         return true;
     }
 
-    /** Branches where the member may redeem rewards. @return Collection<int, Branch> */
+    /**
+     * Branches where the member may redeem rewards.
+     *
+     * @return Collection<int, Branch>
+     */
     private function branches(): Collection
     {
         $access = app(TenantAccessService::class);

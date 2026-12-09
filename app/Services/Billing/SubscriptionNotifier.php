@@ -60,7 +60,7 @@ class SubscriptionNotifier
 
         $send = DB::transaction(function () use ($subscription, $key, $alsoMark, $period): bool {
             $locked = TenantSubscription::acrossTenants()->whereKey($subscription->id)->lockForUpdate()->first();
-            $sent = (array) ($locked?->reminders_sent ?? []);
+            $sent = (array) ($locked->reminders_sent ?? []);
 
             if ($locked === null || isset($sent[$key.$period])) {
                 return false;

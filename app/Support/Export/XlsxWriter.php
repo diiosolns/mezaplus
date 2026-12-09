@@ -26,13 +26,10 @@ final class XlsxWriter implements TableWriter
 
     private int $rowNumber = 0;
 
-    private int $columns = 0;
-
     public function open(string $path, string $title, array $headings): void
     {
         $this->path = $path;
         $this->title = $title;
-        $this->columns = count($headings);
         $this->sheetTemp = (string) tempnam(sys_get_temp_dir(), 'mzx');
         $handle = fopen($this->sheetTemp, 'wb');
         if ($handle === false) {
@@ -99,7 +96,7 @@ final class XlsxWriter implements TableWriter
         }
     }
 
-    /** @param list<string|int|float|null> $values */
+    /** @param  array<array-key, string|int|float|null>  $values */
     private function write(array $values, bool $header): void
     {
         if ($this->sheet === null) {

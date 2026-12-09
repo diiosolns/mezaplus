@@ -58,7 +58,7 @@ class CampaignSelectionService
         return $query->get()
             ->filter(fn (Campaign $c): bool => $c->isRunningAt($at) && $c->offer_type->isEnabled() && $c->audience->isEnabled()
                 && (! $c->offer_type->isPersonal() || $this->eligibility->identity($c, $tenant, $customer, $at) === null))
-            ->sortBy([['priority', 'desc'], fn (Campaign $a, Campaign $b): int => ($a->ends_at?->timestamp ?? PHP_INT_MAX) <=> ($b->ends_at?->timestamp ?? PHP_INT_MAX)])
+            ->sortBy([['priority', 'desc'], fn (Campaign $a, Campaign $b): int => ($a->ends_at->timestamp ?? PHP_INT_MAX) <=> ($b->ends_at->timestamp ?? PHP_INT_MAX)])
             ->values();
     }
 

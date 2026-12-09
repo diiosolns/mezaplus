@@ -61,7 +61,11 @@ class QrCodePolicy
         return $this->access->can($user, 'qr_codes.download', branch: $branch);
     }
 
-    /** Branch ids the member may see (null = every branch). @return list<int>|null */
+    /**
+     * Branch ids the member may see (null = every branch).
+     *
+     * @return list<int>|null
+     */
     public function visibleBranchIds(User $user): ?array
     {
         $tenant = $this->context->tenant();

@@ -56,7 +56,7 @@ class RedactSensitiveData
             if ($value instanceof \Throwable) {
                 // Exception messages can carry SQL bindings (QueryException) or user input.
                 $values[$key] = self::exception($value);
-            } elseif (is_string($key) && preg_match(self::SENSITIVE_KEYS, $key) === 1 && ! is_array($value) && ! $value instanceof \Throwable) {
+            } elseif (is_string($key) && preg_match(self::SENSITIVE_KEYS, $key) === 1 && ! is_array($value)) {
                 $values[$key] = '[redacted]';
             } elseif (is_string($value)) {
                 $values[$key] = self::text($value);

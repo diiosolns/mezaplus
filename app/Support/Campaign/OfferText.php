@@ -24,7 +24,7 @@ final class OfferText
                 ? __(':percent% off (up to :max)', ['percent' => self::percent((string) $reward->discount_value), 'max' => Money::format((string) $reward->max_discount_amount)])
                 : __(':percent% off', ['percent' => self::percent((string) $reward->discount_value)]),
             RewardType::Fixed => __(':amount off', ['amount' => Money::format((string) $reward->discount_value)]),
-            RewardType::FreeItem => __('Free :item', ['item' => $reward->rewardItem?->name ?? __('item')]),
+            RewardType::FreeItem => __('Free :item', ['item' => $reward->rewardItem->name ?? __('item')]),
             RewardType::Bogo => __('Buy one, get one free'),
         };
     }

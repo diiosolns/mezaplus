@@ -65,7 +65,7 @@ class MenuAvailabilityService
 
         return $this->context->run($tenant, fn (): array => $this->cache->remember(
             $tenant->id,
-            'view:'.$menu->id.':'.($branch?->id ?? 'all').':'.$locale,
+            'view:'.$menu->id.':'.($branch->id ?? 'all').':'.$locale,
             now()->addSeconds((int) config('menu.cache_ttl_seconds', 86400)),
             fn (): array => $this->views->build($menu, $branch, $locale),
         ));
@@ -97,7 +97,7 @@ class MenuAvailabilityService
     /** @return list<int> */
     private function activeIds(Tenant $tenant, ?Branch $branch, CarbonImmutable $at): array
     {
-        $key = 'active:'.($branch?->id ?? 'all');
+        $key = 'active:'.($branch->id ?? 'all');
         $cached = $this->cache->get($tenant->id, $key);
         if (is_array($cached) && $at->getTimestamp() >= $cached['from'] && $at->getTimestamp() < $cached['until']) {
             return $cached['ids'];

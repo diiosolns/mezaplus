@@ -24,7 +24,7 @@ class UpdatePreferences extends Component
     {
         $user = $this->user();
         $this->locale = $user->locale ?? app()->getLocale();
-        $this->theme = $user->theme?->value ?? 'auto';
+        $this->theme = $user->theme->value ?? 'auto';
     }
 
     public function save(ProfileService $profiles): void

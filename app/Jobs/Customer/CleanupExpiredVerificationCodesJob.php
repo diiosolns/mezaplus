@@ -40,7 +40,11 @@ class CleanupExpiredVerificationCodesJob implements ShouldBeUnique, ShouldQueue
         ];
     }
 
-    /** @param  callable(): Builder<Model>  $query */
+    /**
+     * @template TModel of Model
+     *
+     * @param  callable(): Builder<TModel>  $query
+     */
     private static function batches(callable $query): int
     {
         $deleted = 0;

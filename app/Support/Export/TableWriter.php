@@ -11,7 +11,11 @@ interface TableWriter
     /** @param list<string> $headings */
     public function open(string $path, string $title, array $headings): void;
 
-    /** @param list<string|int|float|null> $row */
+    /**
+     * Cells in column order; keys are ignored.
+     *
+     * @param  array<array-key, string|int|float|null>  $row
+     */
     public function row(array $row): void;
 
     public function close(): void;

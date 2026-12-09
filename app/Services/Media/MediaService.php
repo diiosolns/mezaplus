@@ -129,7 +129,7 @@ class MediaService
         }
 
         $info = @getimagesize($path);
-        if ($info === false || ($info[2] ?? null) !== self::TYPES[$mime]) {
+        if ($info === false || $info[2] !== self::TYPES[$mime]) {
             throw new UnsafeUpload(__('The file is not a valid image.'));
         }
 

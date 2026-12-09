@@ -86,7 +86,7 @@ class BranchHoursService
     public function saveException(Branch $branch, array $data, User $actor): BranchHourException
     {
         $date = CarbonImmutable::createFromFormat('!Y-m-d', (string) $data['date']);
-        if ($date === false || $date->format('Y-m-d') !== $data['date']) {
+        if ($date === null || $date->format('Y-m-d') !== $data['date']) {
             throw new RestaurantRuleViolation(__('Enter a valid date.'), 'date');
         }
 
