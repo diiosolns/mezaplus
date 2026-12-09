@@ -196,4 +196,20 @@ class TwoFactorTest extends TestCase
         $this->assertFalse(app(TwoFactorService::class)->canReset($admin, $admin));
         $this->assertTrue(app(TwoFactorService::class)->canReset($owner, $owner->fresh()) === false);
     }
+
+    public function test_the_console_reset_needs_a_reason_and_is_audited(): void
+    {
+        [$owner] = $this->enrolled($this->platformOwner());
+
+        $this->artisan('mezaplus:two-factor:reset', ['email' => 'nobody@example.com', '--reason' => 'Lost phone'])->assertFailed();
+        $this->artisan('mezaplus:two-factor:reset', ['email' => $owner->email, '--no-interaction' => true])->assertFailed();
+        $this->assertNotNull($owner->fresh()->two_factor_confirmed_at);
+
+        $this->artisan('mezaplus:two-factor:reset', ['email' => $owner->email, '--reason' => 'Only owner lost phone; identity checked', '--no-interaction' => true])
+            ->assertSuccessful();
+        $this->assertNull($owner->fresh()->two_factor_secret);
+        $this->assertDatabaseHas('activity_logs', ['action' => 'platform.user.two_factor_reset', 'actor_type' => 'system', 'subject_id' => $owner->id]);
+        $this->artisan('mezaplus:two-factor:reset', ['email' => $owner->email, '--reason' => 'again', '--no-interaction' => true])
+            ->expectsOutputToContain('nothing changed')->assertSuccessful();
+    }
 }

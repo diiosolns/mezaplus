@@ -185,6 +185,16 @@ class TwoFactorService
         $this->audit->record('platform.user.two_factor_reset', $target, ['reason' => $reason], tenantId: null, actor: $actor);
     }
 
+    /**
+     * Last-resort reset from the server's command line (`mezaplus:two-factor:reset`), for when no other
+     * platform owner can reset the account (incident-response.md). Recorded as a system action.
+     */
+    public function resetFromConsole(User $target, string $reason): void
+    {
+        $this->clear($target);
+        $this->audit->record('platform.user.two_factor_reset', $target, ['reason' => $reason, 'via' => 'console'], tenantId: null, actorType: 'system');
+    }
+
     private function clear(User $user): void
     {
         $user->forceFill([
