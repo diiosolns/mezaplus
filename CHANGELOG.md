@@ -2,6 +2,43 @@
 
 All notable changes are recorded here. Versions follow the phase delivery plan (SRS §15).
 
+## Phase 12: QA, deployment and pilot readiness — ready for review (not merged)
+
+### Added
+- Two-step sign-in (ADR-0022 §1): TOTP with an authenticator app, 10 single-use recovery codes, replay protection
+  under a row lock, a 5-minute pending sign-in with 5 attempts and `throttle:two-factor`. Optional for restaurant staff
+  (**Account → Security**), required for every platform user (`two-factor` middleware on the platform routes and
+  Livewire). Audited reset on the platform user page (`platform.users.manage`; owners only for owners) and
+  `php artisan mezaplus:two-factor:reset` as a last resort. Migration `2026_12_16_100100_add_two_factor_to_users`
+  (4 nullable columns).
+- Backups (ADR-0022 §2): `BackupService`, `DatabaseBackupJob` daily at 01:40 (mysqldump or a PHP export in one
+  snapshot, restaurant images, manifest with checksums, private files, 14 days / newest 3), `VerifyBackupJob` weekly
+  into a separate database; `backup:run`, `backup:list`, `backup:verify`; backups card on **/platform/health**.
+- Logs (ADR-0022 §3): redaction of e-mails, phones, tokens and secrets on the `single`/`daily` channels, 14-day daily
+  logs (`LOG_DAILY_DAYS`), errors of the last 24 hours on the health page.
+- Browser security (ADR-0022 §4): nonce-based Content-Security-Policy on every page (portal without eval; staff
+  enforced by default after a clean browser pass, `MEZAPLUS_CSP_STAFF_MODE=report` to relax), `POST /csp-report`,
+  `TRUSTED_PROXIES`, `data-confirm`/`data-autosubmit` instead of 22 inline handlers; compression and year-long caching
+  of hashed assets in `public/.htaccess`.
+- Operations: the scheduler starts the queue worker without overlap (`QUEUE_WORKER_FROM_SCHEDULER`), so one cron
+  entry is enough.
+- Documentation: cPanel runbook (docs/deployment.md), docs/operations (backups, monitoring, retention, incident
+  response), EN/SW quick guides (Swahili pending native review), docs/pilot (readiness report, blockers, checklist,
+  training, acceptance sign-off, release notes), ADR-0022 (incl. SRS job-name differences).
+- Tests: `TwoFactorTest`, `TwoFactorConcurrencyTest`, `HardeningTest`, `BackupTest`, `CrossTenantSweepTest`
+  (30 tests); 690 tests in total.
+
+### Changed
+- The private `local` disk is no longer served by URL (`serve => false`).
+- Accessibility fixes from an axe WCAG 2.1 AA pass (header menu names, report tabs and table region, contrast,
+  empty customer links, underlined links in grey text).
+- `.env.example` lists all Phase 12 settings; `BACKUP_KEEP_MIN` is configurable.
+
+### Not done
+- Larastan (approved decision 1) could not be installed: Composer downloads from GitHub are refused in the
+  development environment (ADR-0022 §9).
+- Real cPanel staging, real devices and pilot acceptance need the owner (docs/pilot/blockers.md).
+
 ## Phase 11: Analytics, feedback and platform operations — merged 2026-12-08 (`2ab348e`)
 
 ### Added

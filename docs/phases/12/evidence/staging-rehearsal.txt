@@ -1,0 +1,243 @@
+$ runuser -u www-data -- php artisan key:generate --force
+
+   INFO  Application key set successfully.  
+
+exit 0
+$ runuser -u www-data -- php artisan migrate --force
+  2026_12_15_100100_create_analytics_tables ..................... 40.83ms DONE
+  2026_12_15_100200_create_feedback_tables ...................... 73.58ms DONE
+  2026_12_15_100300_create_platform_operations_tables .......... 108.91ms DONE
+
+exit 0
+$ runuser -u www-data -- php artisan db:seed --class=ProductionSeeder --force
+  Database\Seeders\MenuReferenceSeeder ............................ 22 ms DONE  
+
+  Database\Seeders\ProductionSeeder .............................. 294 ms DONE  
+
+exit 0
+$ runuser -u www-data -- php artisan storage:link
+
+   INFO  The [public/storage] link has been connected to [storage/app/public].  
+
+exit 0
+$ runuser -u www-data -- php artisan optimize:clear
+  events ......................................................... 0.56ms DONE
+  routes ......................................................... 0.58ms DONE
+  views .......................................................... 1.58ms DONE
+
+exit 0
+$ runuser -u www-data -- php artisan optimize
+  events ......................................................... 1.46ms DONE
+  routes ........................................................ 90.79ms DONE
+  views ........................................................ 378.87ms DONE
+
+exit 0
+== baseline on A 2026-12-09T06:52:53Z
+tables=100 migrations=47 users=2 tenants=1 active permissions=67 plans=3 activity_logs=6 
+== upgrade A -> B 2026-12-09T06:53:33Z
+$ runuser -u www-data -- php artisan down --retry=60
+
+   INFO  Application is now in maintenance mode.  
+
+exit 0
+during maintenance: 503
+$ sh -c mysqldump -uroot --single-transaction --quick --routines --hex-blob mezaplus_staging | gzip > /srv/mezaplus-staging/manual-backups/pre-B-20261209-065333.sql.gz
+exit 0
+$ tar -czf /srv/mezaplus-staging/manual-backups/pre-B-20261209-065333-storage.tgz -C /srv/mezaplus-staging/shared storage/app
+exit 0
+total 40
+drwx------ 2 root     root      4096 Dec  9 06:53 .
+drwxr-xr-x 5 www-data www-data  4096 Dec  9 06:53 ..
+-rw-r--r-- 1 root     root       259 Dec  9 06:53 pre-B-20261209-065333-storage.tgz
+-rw-r--r-- 1 root     root     25356 Dec  9 06:53 pre-B-20261209-065333.sql.gz
+/srv/mezaplus-staging/releases/B
+$ runuser -u www-data -- php artisan migrate --force
+
+  2026_12_16_100100_add_two_factor_to_users ..................... 18.25ms DONE
+
+exit 0
+$ runuser -u www-data -- php artisan db:seed --class=ProductionSeeder --force
+
+  Database\Seeders\ProductionSeeder ............................... 94 ms DONE  
+
+exit 0
+$ runuser -u www-data -- php artisan optimize:clear
+  routes ......................................................... 0.49ms DONE
+  views ......................................................... 37.88ms DONE
+
+exit 0
+$ runuser -u www-data -- php artisan optimize
+  routes ........................................................ 31.03ms DONE
+  views ........................................................ 240.75ms DONE
+
+exit 0
+$ runuser -u www-data -- php artisan up
+
+   INFO  Application is now live.  
+
+exit 0
+fpm reloaded (clears opcache)
+after up: 200
+== HTTP smoke on B 2026-12-09T06:53:46Z
+tables=100 migrations=48 users=2 tenants=1 active permissions=67 plans=3 
+-- home headers
+HTTP/1.1 200 OK
+X-Content-Type-Options: nosniff
+X-Frame-Options: SAMEORIGIN
+Referrer-Policy: strict-origin-when-cross-origin
+Permissions-Policy: camera=(), microphone=(), geolocation=(), payment=()
+Strict-Transport-Security: max-age=31536000; includeSubDomains
+Content-Security-Policy: default-src 'self'; script-src 'self' 'nonce-…' 'unsafe-eval'; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob:; font-src 'self' data:; connect-src 'self'; object-src 'none'; base-uri 'self'; form-action 'self'; frame-ancestors 'self'; report-uri /csp-report
+Set-Cookie: XSRF-TOKEN=…; expires=Wed, 09 Dec 2026 08:53:46 GMT; Max-Age=7200; path=/; secure; samesite=lax
+Set-Cookie: mezaplus-session=…; expires=Wed, 09 Dec 2026 08:53:46 GMT; Max-Age=7200; path=/; secure; httponly; samesite=lax
+-- staff login page CSP header name
+Content-Security-Policy
+-- /build/assets/app-DSXvAmml.css
+HTTP/1.1 200 OK
+Content-Encoding: gzip
+Cache-Control: public, max-age=31536000, immutable
+-- html compression
+Content-Encoding: gzip
+/.env                        404
+/storage/app/private/x       404
+/up                          200
+/csp-report                  404
+/r/does-not-exist            404
+/app/staging-cafe/menus      302
+/platform/dashboard          302
+/vendor/autoload.php         404
+/composer.json               404
+/index.php/.env              404
+/build/manifest.json         200
+-- 404 body has no debug output:
+0
+-- 500 path (bad signed link) shows no trace:
+302
+{
+ "forcedTo": "/account/security",
+ "enrolled": true,
+ "/platform/dashboard": 200,
+ "/platform/health": 200,
+ "/platform/tenants": 200,
+ "healthShowsBackups": false,
+ "challenged": true,
+ "wrongCodeStays": true,
+ "signedInAfterCode": "/account",
+ "errors": []
+}
+== scheduler and backups on B 2026-12-09T06:54:38Z
+
+ 0 * * * * billing:process-subscriptions .... Next Due: 5 minutes from now
+ 0 8 * * * billing:send-reminders .............. Next Due: 1 hour from now
+ 10 3 * * * qr:cleanup-visitor-sessions ....... Next Due: 20 hours from now
+ * * * * * campaigns:process-schedules ..... Next Due: 21 seconds from now
+ */5 * * * * campaigns:expire-coupons ........ Next Due: 21 seconds from now
+ 0 * * * * customers:cleanup-verification-codes Next Due: 5 minutes from now
+ 40 3 * * * customers:erase-inactive .......... Next Due: 20 hours from now
+ 0 * * * * loyalty:expire-points ............ Next Due: 5 minutes from now
+ */5 * * * * loyalty:expire-reward-claims .... Next Due: 21 seconds from now
+ 10 4 * * * loyalty:reconcile ................. Next Due: 21 hours from now
+ 7 * * * * analytics:hourly ................ Next Due: 12 minutes from now
+ 20 2 * * * analytics:daily ................... Next Due: 19 hours from now
+ 37 * * * * analytics:cleanup-exports ....... Next Due: 42 minutes from now
+ 30 4 * * * feedback:retention ................ Next Due: 21 hours from now
+ 40 1 * * * backups:daily ..................... Next Due: 18 hours from now
+ 10 5 * * 0 backups:verify ...................... Next Due: 3 days from now
+ * * * * * php artisan queue:work database --stop-when-empty --max-time=50 --timeout=40 --tries=3 --sleep=3 Next Due: 21 seconds from now
+
+-- schedule:run #1
+
+  2026-12-09 06:54:39 Running [campaigns:process-schedules] ..... 16.27ms DONE
+  2026-12-09 06:54:39 Running ['artisan' queue:work database --stop-when-empty --max-time=50 --timeout=40 --tries=3 --sleep=3]  3s DONE
+  ⇂ queue:worker  
+
+-- schedule:run #2 (immediately)
+
+  2026-12-09 06:54:42 Running [campaigns:process-schedules] ..... 13.71ms DONE
+  2026-12-09 06:54:42 Running ['artisan' queue:work database --stop-when-empty --max-time=50 --timeout=40 --tries=3 --sleep=3]  3s DONE
+  ⇂ queue:worker  
+
+--------------
+select task_name,status,started_at from scheduled_task_runs order by id desc limit 6
+--------------
+
+ERROR 1054 (42S22) at line 1: Unknown column 'task_name' in 'SELECT'
+-- backup:run
+Backup 20261209-065446: 100 tables, 470 rows, mysqldump, 0.0 MB in 0.1 s.
+exit 0
+-- backup:list
++-----------------+-----------+--------+------+------+------------------------------------------------------------------+
+| Backup (UTC)    | Method    | Tables | Rows | Size | Folder                                                           |
++-----------------+-----------+--------+------+------+------------------------------------------------------------------+
+| 20261209-065446 | mysqldump | 100    | 470  | 0 MB | /srv/mezaplus-staging/releases/B/storage/backups/20261209-065446 |
++-----------------+-----------+--------+------+------+------------------------------------------------------------------+
+-- backup:verify
+Backup 20261209-065446: 100 tables, 434 rows restored in 0.5 s.
+  note: 48 migrations recorded in the restored copy
+Restore check passed.
+exit 0
+total 36
+drwx------ 2 www-data www-data  4096 Dec  9 06:54 .
+drwx------ 3 www-data www-data  4096 Dec  9 06:54 ..
+-rw------- 1 www-data www-data 22741 Dec  9 06:54 database.sql.gz
+-rw------- 1 www-data www-data  3732 Dec  9 06:54 manifest.json
+-- two schedule:run at the same moment
+run 1:
+  2026-12-09 06:54:58 Running ['artisan' queue:work database --stop-when-empty --max-time=50 --timeout=40 --tries=3 --sl
+  ⇂ queue:worker  
+run 2:
+  2026-12-09 06:54:58 Running [campaigns:process-schedules] ...... 9.72ms DONE
+-- rows in manifest vs tables backed up without rows
+{'name': '20261209-065446', 'created_at': '2026-12-09T06:54:46+00:00', 'app': 'MezaPlus', 'database': 'mezaplus_staging', 'driver': 'mysql', 'server_version': '10.11.14-MariaDB-0ubuntu0.24.04.1', 'method': 'mysqldump', 'counts_exact': False, 'structure_only': ['sessions', 'cache', 'cache_locks', 'jobs', 'job_batches'], 'files': {'database.sql.gz': {'bytes': 22741, 'sha256': '24a579e5d1230470411280
+structure-only tables with rows in live DB: {'sessions': 28, 'cache': 8, 'cache_locks': 0, 'jobs': 0, 'job_batches': 0}
+live volatile rows	36
+Backups | Newest | 9 Dec 2026 09:54 | Size | 0.0 MB | Tables / rows | 100 / 470 | Method | mysqldump | Kept on this server | 1 | A restore check runs every Sunday (backups:verify). Copy backups off this server regularly; see the operations guide. | Latest errors | No errors in the last 24 hours. | Scheduled tasks | TASK	EXPECTED EVERY	LAST QUEUED	LAST FINISHED	RESULT	LAST SUCCESS | billing:process-subscriptions	1 hour	—	—	Not 
+== rollback B -> A 2026-12-09T06:55:44Z
+$ runuser -u www-data -- php artisan down --retry=60
+
+   INFO  Application is now in maintenance mode.  
+
+exit 0
+$ sh -c mysql -uroot -e 'DROP DATABASE mezaplus_staging; CREATE DATABASE mezaplus_staging CHARACTER SET utf8mb4 COLLATE utf8mb4_unicode_ci;' && gunzip -c /srv/mezaplus-staging/manual-backups/pre-B-20261209-065333.sql.gz | mysql -uroot mezaplus_staging
+exit 0
+/srv/mezaplus-staging/releases/A
+$ runuser -u www-data -- php artisan optimize:clear
+  routes ......................................................... 1.48ms DONE
+  views ......................................................... 80.54ms DONE
+
+exit 0
+$ runuser -u www-data -- php artisan optimize
+  routes ........................................................ 37.42ms DONE
+  views ........................................................ 283.96ms DONE
+
+exit 0
+$ runuser -u www-data -- php artisan up
+
+   INFO  Application is now live.  
+
+exit 0
+migrations=47
+users=2
+tenants=staging-cafe:active
+two_factor column present=0
+{
+ "afterLogin": "/account",
+ "/app/staging-cafe/dashboard": "200 /app/staging-cafe/dashboard",
+ "/app/staging-cafe/menus": "200 /app/staging-cafe/menus",
+ "/app/staging-cafe/setup": "200 /app/staging-cafe/setup",
+ "/app/staging-cafe/reports": "200 /app/staging-cafe/reports",
+ "/account/security": "404 /account/security",
+A platform owner (no 2FA in A): 200 /platform/dashboard
+== roll forward A -> B again 2026-12-09T06:56:02Z
+maintenance window: 2.0 s
+home: 200
+Backup 20261209-065604: 100 tables, 446 rows, mysqldump, 0.0 MB in 0.2 s.
+Restore check passed.
+migrations ran: 48
+  Environment =  
+  Environment = production  
+  Debug Mode = OFF  
+  URL = 127.0.0.1:8443  
+  Maintenance Mode = OFF  
+[2026-12-09 06:56:15] production.WARNING: staging redaction check for [email] phone [phone] token=[redacted] {"password":"[redacted]","email":"[redacted]"} 
+[2026-12-09 06:56:15] production.ERROR: failed for [email] {"exception":"RuntimeException: failed for [email] at Command line code:1

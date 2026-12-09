@@ -254,6 +254,21 @@ System roles: Owner and Manager have `reports.view`, `reports.export`, `feedback
 `reports.view`; Analyst `reports.view`, `reports.export`, `feedback.view`; Read Only `reports.view` and
 `feedback.view`.
 
+## Enforced in Phase 12
+No new permission codes. Two-step sign-in (ADR-0022 §1) adds checks on existing ones:
+
+| Action | Requirement |
+|---|---|
+| set up, renew recovery codes, turn off two-step sign-in | the signed-in user, for their own account only; password confirmed within 15 minutes; turning off refused for platform users |
+| open anything under `/platform` (and platform Livewire requests) | platform access **and** two-step sign-in turned on (`two-factor` middleware) |
+| reset another user's two-step sign-in | `platform.users.manage`; not on yourself; resetting a platform owner needs a platform owner; reason required; audited `platform.user.two_factor_reset` |
+| server command `mezaplus:two-factor:reset` | shell access to the server (last resort); reason required; audited as a system action |
+| backups (`backup:*` commands) | shell access only; the health page shows status to `platform.health.view` |
+| `/csp-report` | anyone (browsers); rate limited; only logged |
+
+The cross-tenant sweep test (`CrossTenantSweepTest`) requests every workspace route with record parameters as
+another restaurant's owner (54 requests, all 403/404) and the portal under another restaurant's address.
+
 ## Conventions for later phases
 - Check on **every** controller action, Livewire action and API endpoint, not only in navigation.
 - Use `tenant.permission:<code>` on routes and `tenant.branch` on routes with a branch parameter; pass the branch to
@@ -265,4 +280,4 @@ System roles: Owner and Manager have `reports.view`, `reports.export`, `feedback
   and registers a counter (`registerCounter`); plan-gated features use `feature:<code>` and `enabled()`.
 
 ## Pending
-Owner MFA — Phase 12.
+Nothing from the SRS. Owner MFA was delivered in Phase 12 (optional for restaurants, required for platform users).

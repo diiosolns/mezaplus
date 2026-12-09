@@ -72,6 +72,7 @@ Migration 1 replaces the Laravel skeleton's users migration before any deploymen
 | locale | VARCHAR(5) NULL | `en`/`sw` |
 | theme | VARCHAR(10) NULL | `light`/`dark`/`auto` |
 | email_verified_at, phone_verified_at, last_login_at | TIMESTAMP NULL | UTC |
+| two_factor_* | — | four nullable columns since Phase 12, see *Phase 12 columns* |
 | remember_token | VARCHAR(100) NULL | |
 | created_at, updated_at | TIMESTAMP NULL | |
 
@@ -857,8 +858,21 @@ locale)`.
 ## Coordination with later phases (additive only)
 | Phase | Adds | References |
 |---|---|---|
-| 12 | backups, monitoring, pilot data | all tables (read only); no schema change planned |
+| 12 | two-step sign-in columns on `users`; backups read every table | — |
+
+## Phase 12 columns (two-step sign-in — ADR-0022 §1)
+Migration `2026_12_16_100100_add_two_factor_to_users` (additive; `down()` drops the four columns):
+
+| Column on `users` | Type | Notes |
+|---|---|---|
+| two_factor_secret | TEXT NULL | TOTP secret, encrypted with `APP_KEY` (cast `encrypted`); hidden from serialisation |
+| two_factor_recovery_codes | TEXT NULL | encrypted JSON list of HMAC-SHA256 hashes (keyed with `APP_KEY`) of the unused recovery codes |
+| two_factor_confirmed_at | TIMESTAMP NULL | set when the first code is confirmed; two-step sign-in counts only from then |
+| two_factor_last_step | BIGINT UNSIGNED NULL | last accepted 30-second step, so a code cannot be used twice (updated under a row lock) |
+
+Backups (`storage/backups`, not a table) save every table; `sessions`, `cache`, `cache_locks`, `jobs` and
+`job_batches` without rows (ADR-0022 §2). 48 migrations and 100 tables in total.
 
 ## Pending (later phases)
 
-No further SRS tables are pending.
+No further SRS tables are pending. Phase 12 is the last phase of the SRS plan.
