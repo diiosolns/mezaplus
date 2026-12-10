@@ -47,14 +47,20 @@ Why these versions: [ADR-0001](docs/decisions/ADR-0001-laravel-13-and-stack-vers
 
 ```bash
 composer install
-npm ci
 cp .env.example .env
 php artisan key:generate
 # create the database named in .env (utf8mb4), then:
 php artisan migrate
 php artisan db:seed
-npm run build
 php artisan serve
+```
+
+Node.js is **not** needed: the built CSS, JavaScript and icon fonts are committed in `public/build`. Only if you change
+files in `resources/css` or `resources/js`, rebuild and commit the result (CI fails when `public/build` is out of date):
+
+```bash
+npm ci && npm run build
+git add public/build
 ```
 
 Create a platform administrator (you type the password; nothing is hard-coded):
@@ -87,7 +93,7 @@ DB_USERNAME=... DB_PASSWORD=... php artisan test
 vendor/bin/pint --test
 vendor/bin/phpstan analyse        # Larastan level 5 (phpstan.neon)
 # the backup restore tests need an empty database named mezaplus_backup_verify (CI creates it); otherwise they skip
-npm run build
+npm run build                     # only after changing resources/css or resources/js; commit public/build
 ```
 
 ## Documentation

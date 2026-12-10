@@ -15,7 +15,8 @@ approved deployment.
   Laravel 13 itself supports MySQL 5.7+/MariaDB 10.3+, but MezaPlus CI only tests MySQL 8.0 and MariaDB 10.11.
 - HTTPS certificate (AutoSSL/Let's Encrypt), SMTP account, cron.
 - Composer 2 available over SSH (or deploy a `vendor/` built on a matching PHP version).
-- Node is **not** needed on the server: build assets locally/CI (`npm ci && npm run build`) and upload `public/build`.
+- Node is **not** needed, on the server or on the computer that prepares the release: the built assets are committed
+  in `public/build` (CI checks that they match `resources/css` and `resources/js`).
 - Document root must point to the `public/` directory (never the project root).
 
 ## cPanel runbook (Phase 12)
@@ -63,8 +64,7 @@ host refuses symbolic links for the document root, use one folder and keep the p
 ```bash
 git clone --branch main https://github.com/diiosolns/mezaplus.git release && cd release
 composer install --no-dev --optimize-autoloader
-npm ci && npm run build          # creates public/build; Node is not needed on the server
-rm -rf node_modules tests .git
+rm -rf tests .git                # public/build is already in the repository; no Node needed
 ```
 Upload the folder to `releases/`, then link `.env` and `storage` as above.
 
