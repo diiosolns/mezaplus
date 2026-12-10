@@ -6,6 +6,9 @@
 *.md diff=markdown
 *.php diff=php
 
+# Built assets are committed so that Node is not needed to run MezaPlus (CI checks they match the sources).
+/public/build/** linguist-generated=true -diff
+
 /.github export-ignore
 CHANGELOG.md export-ignore
 .styleci.yml export-ignore

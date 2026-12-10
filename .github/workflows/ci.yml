@@ -47,6 +47,14 @@ jobs:
       - run: npm ci
       - run: npm audit --omit=dev --audit-level=high
       - run: npm run build
+      - name: Committed public/build matches the sources
+        run: |
+          git add --intent-to-add public/build
+          if ! git diff --quiet -- public/build; then
+            git status --short -- public/build
+            echo "::error::public/build is out of date. Run 'npm run build' and commit public/build."
+            exit 1
+          fi
 
   tests:
     name: Tests (PHP ${{ matrix.php }}, ${{ matrix.db.label }})

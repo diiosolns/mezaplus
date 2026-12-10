@@ -2,7 +2,14 @@
 
 All notable changes are recorded here. Versions follow the phase delivery plan (SRS §15).
 
-## After Phase 12: static analysis — ready for review (not merged)
+## Built assets in the repository — ready for review (not merged)
+
+### Changed
+- `public/build` (Vite output: CSS, JavaScript, icon fonts, manifest; about 2 MB) is committed, so installing,
+  testing or deploying MezaPlus no longer needs Node.js. The CI frontend job rebuilds and fails if the committed files
+  differ from `resources/css` and `resources/js`. Node is only needed to change those sources.
+
+## After Phase 12: static analysis — merged 2026-12-09 (`b2dde55`)
 
 ### Added
 - Larastan 3 at level 5 (`phpstan.neon`) in the CI lint job (approved decision 1, ADR-0022 §9); 0 errors.
