@@ -2,6 +2,13 @@
 
 All notable changes are recorded here. Versions follow the phase delivery plan (SRS §15).
 
+## Security updates — ready for review (not merged)
+
+### Security
+- `laravel/framework` v13.45.0 → v13.46.0 (six medium advisories, including an open redirect in
+  `RedirectResponse::enforceSameOrigin()`), `guzzlehttp/guzzle` 8.6.2 → 8.7.0 (one low advisory), plus the patch
+  releases they pull in (Symfony 7.4.26, league/commonmark, laravel/prompts). `composer audit` is clean again.
+
 ## Built assets in the repository — ready for review (not merged)
 
 ### Changed
