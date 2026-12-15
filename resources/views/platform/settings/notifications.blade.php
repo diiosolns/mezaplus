@@ -1,9 +1,9 @@
 @extends('layouts.platform')
 @section('title', __('E-mail templates'))
 @section('content')
-<p class="text-secondary">{{ __('Operational e-mails only; MezaPlus never sends marketing from here. Placeholders in braces are filled in when the e-mail is sent. Text is plain: no HTML.') }}</p>
+<p class="text-secondary mp-form-wide">{{ __('Operational e-mails only; MezaPlus never sends marketing from here. Placeholders in braces are filled in when the e-mail is sent. Text is plain: no HTML.') }}</p>
 @foreach ($rows as $row)
-    <form method="post" action="{{ route('platform.settings.notifications.update', [$row['event'], $row['locale']]) }}" class="card mb-3">
+    <form method="post" action="{{ route('platform.settings.notifications.update', [$row['event'], $row['locale']]) }}" class="card mb-3 mp-form-wide">
         @csrf @method('PUT')
         <div class="card-header">
             <h2 class="card-title me-auto">{{ __($row['def']['name']) }} · {{ strtoupper($row['locale']) }}</h2>

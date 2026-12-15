@@ -60,3 +60,14 @@ p.text-secondary a:not(.btn),
 .form-hint a:not(.btn) {
     text-decoration: underline;
 }
+
+/* Stand-alone forms that are not already in a grid column stay readable on wide screens
+   instead of stretching across the whole page. Below the max-width they are full width,
+   so phones are unchanged. */
+.mp-form {
+    max-width: 48rem;
+}
+
+.mp-form-wide {
+    max-width: 64rem;
+}

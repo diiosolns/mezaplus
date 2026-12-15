@@ -2,7 +2,7 @@
 @section('title', $group ? $group->name : __('New modifier group'))
 @section('content')
 @php $options = $group?->options->values() ?? collect(); @endphp
-<form method="POST" action="{{ $group ? route('tenant.modifier-groups.update', ['tenant' => $tenant, 'group' => $group]) : route('tenant.modifier-groups.store', $tenant) }}" class="card" novalidate>
+<form method="POST" action="{{ $group ? route('tenant.modifier-groups.update', ['tenant' => $tenant, 'group' => $group]) : route('tenant.modifier-groups.store', $tenant) }}" class="card mp-form-wide" novalidate>
     @csrf
     @if ($group) @method('PUT') @endif
     <div class="card-body">

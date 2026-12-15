@@ -2,7 +2,16 @@
 
 All notable changes are recorded here. Versions follow the phase delivery plan (SRS §15).
 
-## Security updates — ready for review (not merged)
+## Forms on wide screens — merged 2026-12-15
+
+### Fixed
+- Sign-in, register, password, two-factor and invitation pages no longer stretch across laptop screens. The marketing
+  layout had `layout-fluid`, which made every container full width; it is removed, so `container-tight` (32rem),
+  `container-narrow` and `container-xl` apply again. Phones are unchanged.
+- Dashboard forms that were not in a grid column are capped: new menu item (same 8-column width as editing),
+  modifier group and e-mail templates (64rem), announcements (48rem). New `.mp-form` / `.mp-form-wide` CSS helpers.
+
+## Security updates — merged 2026-12-15 (`91e6473`)
 
 ### Security
 - `laravel/framework` v13.45.0 → v13.46.0 (six medium advisories, including an open redirect in
