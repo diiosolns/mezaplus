@@ -2,7 +2,7 @@
 @section('title', $item ? $item->name : __('New item'))
 @section('content')
 <div class="row row-cards">
-    <div class="{{ $item ? 'col-lg-8' : 'col-12' }}">
+    <div class="col-lg-8">
         <livewire:tenant.menu.menu-item-form :item="$item" />
     </div>
     @if ($item)

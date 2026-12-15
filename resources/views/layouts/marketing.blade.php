@@ -6,7 +6,7 @@
     @include('partials.head', ['title' => trim($__env->yieldContent('title'))])
     <meta name="description" content="@yield('description', __('Digital menus, QR codes, offers and loyalty for restaurants in Tanzania.'))">
 </head>
-<body class="layout-fluid" data-layout="marketing">
+<body data-layout="marketing">
 <div class="page">
     <header class="navbar navbar-expand-md d-print-none sticky-top border-bottom">
         <div class="container-xl">

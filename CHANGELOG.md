@@ -2,6 +2,15 @@
 
 All notable changes are recorded here. Versions follow the phase delivery plan (SRS §15).
 
+## Forms on wide screens — ready for review (not merged)
+
+### Fixed
+- Sign-in, register, password, two-factor and invitation pages no longer stretch across laptop screens. The marketing
+  layout had `layout-fluid`, which made every container full width; it is removed, so `container-tight` (32rem),
+  `container-narrow` and `container-xl` apply again. Phones are unchanged.
+- Dashboard forms that were not in a grid column are capped: new menu item (same 8-column width as editing),
+  modifier group and e-mail templates (64rem), announcements (48rem). New `.mp-form` / `.mp-form-wide` CSS helpers.
+
 ## Built assets in the repository — ready for review (not merged)
 
 ### Changed

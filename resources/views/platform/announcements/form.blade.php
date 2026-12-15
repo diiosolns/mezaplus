@@ -6,7 +6,7 @@
     $fmt = fn ($t) => $t?->setTimezone($timezone)->format('Y-m-d\TH:i');
     $locked = $announcement?->status === \App\Enums\Platform\AnnouncementStatus::Archived;
 @endphp
-<form method="post" action="{{ $announcement ? route('platform.announcements.update', $announcement) : route('platform.announcements.store') }}" class="card" style="max-width: 48rem" x-data="{ audience: @js($v('audience', $announcement?->audience->value ?? 'all')) }">
+<form method="post" action="{{ $announcement ? route('platform.announcements.update', $announcement) : route('platform.announcements.store') }}" class="card mp-form" x-data="{ audience: @js($v('audience', $announcement?->audience->value ?? 'all')) }">
     @csrf @if ($announcement) @method('PUT') @endif
     <div class="card-body">
         <div class="mb-3">
